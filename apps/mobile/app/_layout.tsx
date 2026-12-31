@@ -26,6 +26,7 @@ function Routes({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="perfil" />
         <Stack.Screen name="camara" options={{ presentation: "fullScreenModal" }} />
         <Stack.Screen name="comprobante/[id]" options={sheet} />
+        <Stack.Screen name="meses" options={sheet} />
         <Stack.Screen name="enviar" options={sheet} />
         <Stack.Screen name="correo" options={sheet} />
         <Stack.Screen name="aviso" options={sheet} />

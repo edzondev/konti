@@ -26,6 +26,12 @@ export const useMonth = (month = monthInLima()) =>
     queryKey: ["documents", month],
     queryFn: () => api<DocumentRow[]>("/documents?month=" + month),
   });
+/** Los meses que tienen comprobantes, y cuántos están listos en cada uno. */
+export const useMonths = () =>
+  useQuery({
+    queryKey: ["documents", "months"],
+    queryFn: () => api<{ month: string; ready: number }[]>("/documents/months"),
+  });
 export const usePending = () =>
   useQuery({
     queryKey: ["documents", "pending"],

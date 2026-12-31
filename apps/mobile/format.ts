@@ -1,4 +1,4 @@
-import { lima, type DocumentRow } from "@repo/receipt";
+import { lima, monthInLima, type DocumentRow } from "@repo/receipt";
 import { addMonths, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale/es";
 
@@ -17,9 +17,15 @@ export const count = (n: number, one: string, many: string) => n + " " + (n === 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const spanish = { locale: es, in: lima };
-/** El mes de hoy, o el de "2026-12" y "2026-12-20" → "diciembre" */
-export const monthName = (iso?: string) =>
-  iso ? format(parseISO(iso), "MMMM", { locale: es }) : format(new Date(), "MMMM", spanish);
+/** "2025-01" → "enero", sin decir el año. */
+export const monthOnly = (iso: string) => format(parseISO(iso), "MMMM", { locale: es });
+/** El mes de "2026-12" o "2026-12-20" → "diciembre". Si no es de este año: "enero de 2025". */
+export function monthName(iso = monthInLima(), join = " de ") {
+  const [year] = iso.split("-");
+  return monthOnly(iso) + (monthInLima().startsWith(year!) ? "" : join + year);
+}
+/** Para títulos: "Diciembre" o "Enero 2025". */
+export const monthTitle = (iso?: string) => capital(monthName(iso, " "));
 export const nextMonthName = () => format(addMonths(new Date(), 1, { in: lima }), "MMMM", spanish);
 /** "miércoles 30 de diciembre", en hora de Lima. */
 export const today = () => format(new Date(), "EEEE d 'de' MMMM", spanish);

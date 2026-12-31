@@ -1,5 +1,5 @@
 import { monthInLima, type DocumentRow } from "@repo/receipt";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Aviso, Heading } from "../components/Aviso";
 import { Button } from "../components/Button";
@@ -8,7 +8,7 @@ import { Sheet } from "../components/Sheet";
 import { T, Title } from "../components/Text";
 import { useAccount } from "../core/account";
 import { totals, useMonth, useOutbox, useShareMonth } from "../core/documents";
-import { capital, count, money, monthName, title, whatIsMissing } from "../format";
+import { count, money, monthTitle, title, whatIsMissing } from "../format";
 
 const reason = (row: DocumentRow) =>
   row.status === "failed"
@@ -51,13 +51,14 @@ function LeftOut({ rows }: { rows: DocumentRow[] }) {
   );
 }
 export default function Enviar() {
+  const params = useLocalSearchParams<{ month?: string }>();
   // El mes no cambia aunque la hoja siga abierta a medianoche.
-  const [month] = useState(() => monthInLima());
+  const [month] = useState(() => params.month ?? monthInLima());
   const { data: rows = [] } = useMonth(month);
   const email = useAccount().data?.accountantEmail;
   const share = useShareMonth(month);
   const { ready, soles, dollars } = totals(rows);
-  const name = monthName(month);
+  const name = monthTitle(month);
   const receipts = count(ready.length, "comprobante", "comprobantes");
   if (share.isPending)
     return (
@@ -87,9 +88,9 @@ export default function Enviar() {
       <Sheet>
         <Aviso
           gesto="enviado"
-          title={capital(name) + " está listo"}
+          title={name + " está listo"}
           // Android no avisa si el archivo llegó a salir.
-          text="Revisa que haya salido en la app que elegiste. Si agregas otro comprobante este mes, puedes enviarlo de nuevo."
+          text="Revisa que haya salido en la app que elegiste. Si agregas otro comprobante de ese mes, puedes enviarlo de nuevo."
           main={["Listo", () => router.back()]}
           other={["Enviar otra vez", () => share.mutate()]}
         />
@@ -97,7 +98,7 @@ export default function Enviar() {
     );
   return (
     <Sheet>
-      <Title className="px-1.5 pt-2">{capital(name)} para tu contador</Title>
+      <Title className="px-1.5 pt-2">{name} para tu contador</Title>
       <Card className="mt-4 py-1">
         <Fact first label="Comprobantes" value={String(ready.length)} />
         {(!!soles || !dollars) && <Fact label="Total" value={money(soles)} />}

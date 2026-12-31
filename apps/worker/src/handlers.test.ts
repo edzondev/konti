@@ -99,6 +99,18 @@ it("muestra primero los que no tienen fecha y luego los más recientes", async (
   const rows = (await res.json()) as { id: string }[];
   expect(rows.map((r) => r.id)).toEqual([undated.id, last.id, first.id]);
 });
+it("lista solo los meses con comprobantes y cuenta los listos", async () => {
+  await addDocument({ issueDate: "2025-01-15" });
+  await addDocument({ issueDate: "2026-12-20" });
+  await addDocument({ issueDate: "2026-12-21", totalCents: null });
+  await addDocument({ issueDate: null, createdAt: new Date("2026-02-01T04:59:00Z") });
+  await addDocument({ userId: "beto", issueDate: "2026-11-02" });
+  expect(await (await request("/documents/months")).json()).toEqual([
+    { month: "2026-12", ready: 1 },
+    { month: "2026-01", ready: 0 },
+    { month: "2025-01", ready: 1 },
+  ]);
+});
 it("al borrar el original, la copia queda sin aviso de duplicado", async () => {
   const original = await addDocument();
   const copy = await addDocument({ duplicateOfId: original.id });

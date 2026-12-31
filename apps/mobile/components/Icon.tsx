@@ -1,6 +1,8 @@
 // Cada ícono se importa de su archivo: desde el índice, Metro mete la librería entera en la app.
 import CalendarCheck from "lucide-react-native/icons/calendar-check";
 import Camera from "lucide-react-native/icons/camera";
+import Check from "lucide-react-native/icons/check";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
@@ -16,6 +18,8 @@ import { withUniwind } from "uniwind";
 const icons = {
   atras: ChevronLeft,
   sigue: ChevronRight,
+  abre: ChevronDown,
+  elegido: Check,
   ojo: CircleAlert,
   hoy: CalendarCheck,
   recibo: ReceiptText,

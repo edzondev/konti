@@ -1,16 +1,17 @@
-import type { DocumentRow } from "@repo/receipt";
-import { router } from "expo-router";
-import { View } from "react-native";
+import { monthInLima, type DocumentRow } from "@repo/receipt";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Pressable, View } from "react-native";
 import { LoadError, Standing } from "../../components/Aviso";
 import { Button } from "../../components/Button";
 import { Card, Row } from "../../components/Card";
+import { Icon } from "../../components/Icon";
 import { Monto } from "../../components/Monto";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { SectionTitle, T, Title } from "../../components/Text";
-import { totals, useMonth } from "../../core/documents";
+import { totals, useMonth, useMonths } from "../../core/documents";
 import { openReceipt } from "../../core/open-receipt";
-import { capital, count, money, monthName, shortDate, title, typeName } from "../../format";
+import { count, money, monthName, monthTitle, shortDate, title, typeName } from "../../format";
 
 const status = (row: DocumentRow) =>
   row.ready
@@ -42,10 +43,13 @@ function Item({ row, first }: { row: DocumentRow; first: boolean }) {
     />
   );
 }
-function Content() {
-  const { data: rows, isPending, refetch } = useMonth();
+function Content({ month }: { month: string }) {
+  const { data: rows, isPending, refetch } = useMonth(month);
+  const current = month === monthInLima();
   if (isPending) return <Skeleton />;
   if (!rows) return <LoadError retry={() => void refetch()} />;
+  // Se eliminó o cambió de fecha lo último que quedaba en ese mes.
+  if (!rows.length && !current) return <Redirect href="/mes" />;
   if (!rows.length)
     return (
       <Standing
@@ -60,7 +64,7 @@ function Content() {
     <>
       <View className="items-center gap-2 pt-7.5 pb-4.5">
         <T weight="medio" tint="suave">
-          Gastaste este mes
+          {current ? "Gastaste este mes" : "Gastaste en " + monthName(month)}
         </T>
         <Monto
           size="mes"
@@ -78,7 +82,7 @@ function Content() {
         tone="noche"
         icon="enviar"
         disabled={!ready.length}
-        onPress={() => router.push("/enviar")}
+        onPress={() => router.push({ pathname: "/enviar", params: { month } })}
       >
         Enviar a mi contador
       </Button>
@@ -91,13 +95,30 @@ function Content() {
     </>
   );
 }
+/** El mes que se ve. Se puede tocar solo si hay otro a donde ir. */
+function Heading({ month }: { month: string }) {
+  const { data: months = [] } = useMonths();
+  const name = <Title size="h1">{monthTitle(month)}</Title>;
+  if (months.every((item) => item.month === month) && month === monthInLima())
+    return <View className="mx-1.5">{name}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Elige otro mes"
+      onPress={() => router.push({ pathname: "/meses", params: { month } })}
+      className="mx-1.5 -my-[5px] min-h-12 flex-row items-center gap-2 self-start active:opacity-60"
+    >
+      {name}
+      <Icon name="abre" size={26} />
+    </Pressable>
+  );
+}
 export default function Mes() {
+  const { month = monthInLima() } = useLocalSearchParams<{ month?: string }>();
   return (
     <Screen bar>
-      <Title size="h1" className="mx-1.5">
-        {capital(monthName())}
-      </Title>
-      <Content />
+      <Heading month={month} />
+      <Content month={month} />
     </Screen>
   );
 }

@@ -35,18 +35,13 @@ app.use("/documents/*", requireSession);
 app.use("/exports", requireSession);
 app.use("/sends", requireSession);
 app.use("/me", requireSession);
-/** Comprobantes del mes: por emisión o, si falta la fecha, por captura en Lima. */
+/** Mes del comprobante: por emisión o, si falta la fecha, por captura. Lima está siempre en UTC-5. */
+const monthOf = sql<string>`substr(coalesce(${d.issueDate}, date(${d.createdAt} / 1000, 'unixepoch', '-5 hours')), 1, 7)`;
 async function monthRows(c: Context<App>, month: string) {
   return c.var.db
     .select()
     .from(d)
-    .where(
-      and(
-        eq(d.userId, c.var.uid),
-        // Lima está siempre en UTC-5.
-        sql`substr(coalesce(${d.issueDate}, date(${d.createdAt} / 1000, 'unixepoch', '-5 hours')), 1, 7) = ${month}`,
-      ),
-    )
+    .where(and(eq(d.userId, c.var.uid), eq(monthOf, month)))
     .orderBy(sql`${d.issueDate} desc nulls first`, desc(d.createdAt));
 }
 /** Valida la entrada con un esquema y responde el error con el formato de la API. */
@@ -66,6 +61,18 @@ app.get("/exports", validMonth, async (c) => {
   const ready = (await monthRows(c, month)).filter(isReady);
   if (!ready.length) return c.json({ error: "No hay comprobantes listos" }, 409);
   return archive(c.env.FILES, ready, month);
+});
+/** Los meses con comprobantes, del más reciente al más antiguo, y cuántos están listos en cada uno. */
+app.get("/documents/months", async (c) => {
+  const rows = await c.var.db
+    .select({ month: monthOf, row: d })
+    .from(d)
+    .where(eq(d.userId, c.var.uid))
+    .orderBy(desc(monthOf));
+  const months = new Map<string, number>();
+  for (const { month, row } of rows)
+    months.set(month, (months.get(month) ?? 0) + (isReady(row) ? 1 : 0));
+  return c.json([...months].map(([month, ready]) => ({ month, ready })));
 });
 /** Todo lo que falta resolver, de cualquier mes: sin leer, incompleto o repetido. */
 app.get("/documents/pending", async (c) => {

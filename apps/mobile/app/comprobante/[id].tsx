@@ -1,4 +1,4 @@
-import type { DocumentRow, Failure } from "@repo/receipt";
+import { monthInLima, type DocumentRow, type Failure } from "@repo/receipt";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState, type ComponentProps } from "react";
 import { View } from "react-native";
@@ -8,7 +8,7 @@ import { Card, Fact } from "../../components/Card";
 import { Formulario } from "../../components/Formulario";
 import { Monto } from "../../components/Monto";
 import { Sheet } from "../../components/Sheet";
-import { Title } from "../../components/Text";
+import { T, Title } from "../../components/Text";
 import { useCorrect, useDocument, useRemove, useRetry } from "../../core/documents";
 import type { ReceiptParams } from "../../core/open-receipt";
 import { money, monthName, nextMonthName, shortDate, slashed, title, typeName } from "../../format";
@@ -17,16 +17,17 @@ type Mode = NonNullable<ReceiptParams["modo"]>;
 type Props = { row: DocumentRow; setMode: (mode: Mode) => void };
 
 /** Recién tomado se abre sobre la cámara; si no, sobre Hoy o Mes. */
-function useClose() {
+function useClose(row: DocumentRow) {
   const { nueva } = useLocalSearchParams<ReceiptParams>();
-  return () => (nueva ? router.dismissTo("/mes") : router.back());
+  const month = row.issueDate?.slice(0, 7);
+  return () => (nueva ? router.dismissTo({ pathname: "/mes", params: { month } }) : router.back());
 }
 const anotherPhoto = (id: string) =>
   router.dismissTo({ pathname: "/camara", params: { reemplaza: id } });
 
 function Remove({ row, setMode }: Props) {
   const remove = useRemove(row.id);
-  const close = useClose();
+  const close = useClose(row);
   return (
     <Aviso
       gesto="duda"
@@ -113,7 +114,8 @@ function Duplicate({ row, setMode }: Props) {
 
 function Detail({ row, setMode, corrected }: Props & { corrected: boolean }) {
   const { nueva } = useLocalSearchParams<ReceiptParams>();
-  const close = useClose();
+  const close = useClose(row);
+  const month = monthName(row.issueDate!);
   const invoice = row.documentType === "factura";
   const check = nueva && !corrected && row.extractionSource === "ai";
   return (
@@ -122,9 +124,17 @@ function Detail({ row, setMode, corrected }: Props & { corrected: boolean }) {
         gesto="leida"
         title={typeName(row) + " guardada"}
         text={
-          check
-            ? `Revisa que coincida con tu ${row.documentType}.`
-            : `Cuenta en ${monthName(row.issueDate!)}.`
+          check ? (
+            <>
+              {/* Ayuda a notar un mes o un año mal leído. */}
+              {!row.issueDate!.startsWith(monthInLima()) && (
+                <T weight="fuerte" size="parrafo">{`Es de ${month}. `}</T>
+              )}
+              {`Revisa que coincida con tu ${row.documentType}.`}
+            </>
+          ) : (
+            `Cuenta en ${month}.`
+          )
         }
       >
         <Monto cents={row.totalCents!} currency={row.currency} />
@@ -170,7 +180,7 @@ function Receipt({ row }: { row: DocumentRow }) {
   const { modo } = useLocalSearchParams<ReceiptParams>();
   const [mode, setMode] = useState<Mode>(modo ?? "ver");
   const [corrected, setCorrected] = useState(false);
-  const close = useClose();
+  const close = useClose(row);
   if (mode === "eliminar") return <Remove row={row} setMode={setMode} />;
   if (mode === "corregir" || (row.status === "ready" && row.missing.length))
     return (

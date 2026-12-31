@@ -17,7 +17,7 @@ export function Heading({
   gesto: Gesto;
   size?: number;
   title: string;
-  text?: string;
+  text?: ReactNode;
   children?: ReactNode;
 }) {
   return (
