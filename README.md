@@ -1,38 +1,78 @@
-# Konti 2.0
+<p align="center">
+  <img src="apps/landing/public/favicon.svg" width="104" alt="Konti" />
+</p>
 
-Konti organiza boletas y facturas en soles para entregarlas al contador. El usuario revisa los datos y decide cuáles confirma.
+<h1 align="center">Konti</h1>
 
-## Desarrollo
+<p align="center">
+  <strong>Send your accountant one ZIP at the end of the month.</strong><br>
+  Photograph a receipt, check the details and keep the original with the numbers.
+</p>
 
-1. Con Node 24 ejecuta `pnpm install --frozen-lockfile`.
-2. Copia `apps/worker/.dev.vars.example` a `apps/worker/.dev.vars`. Configura el callback de Google en `BETTER_AUTH_URL/api/auth/callback/google`. Usa HTTPS accesible desde el teléfono para el flujo OAuth.
-3. Ejecuta `pnpm --filter @repo/worker db:migrate --local` para crear la base D1 local. Sin `--local`, el comando migra la base de producción.
-4. Inicia `pnpm --filter @repo/worker dev` (cf dev, puerto 8787). Cloudflare simula D1, R2 y la cola localmente, sin tocar los datos de producción. La IA no se simula: inicia sesión antes con `pnpm --filter @repo/worker exec cf auth login`; las lecturas locales gastan la cuota de la cuenta.
-5. En `apps/mobile/.env.local` define `EXPO_PUBLIC_API_URL` con la URL accesible del Worker. Ejecuta `pnpm --filter @repo/mobile dev` y usa un development build de Expo 58 con los módulos nuevos. La recepción de archivos requiere recompilar la app.
-6. Ejecuta `pnpm check` para lint, formato, tipos, pruebas unitarias y compilaciones. El build móvil exporta bundles JS de Android e iOS. Para aplicar formato usa `pnpm format`.
+<p align="center">
+  <a href="https://konti.dev/">Website</a> ·
+  <a href="#local-development">Local development</a> ·
+  <a href="README.es.md">Leer en español</a>
+</p>
 
-## Worker
+<p align="center">
+  <img src="demo.svg" width="1000" alt="Sample month with two confirmed receipts. The ZIP includes both originals and a CSV." /><br>
+  <sub>Sample month with two confirmed receipts. The ZIP includes both originals and a CSV.</sub>
+</p>
 
-Los datos viven en D1 (SQLite) con Drizzle. SQLite no tiene decimales exactos, así que los montos se guardan como texto y no deben sumarse en SQL. El Worker usa Better Auth con Google y Expo bajo `/api/auth`. Las demás rutas requieren la cookie de sesión.
+A paper receipt from lunch and a supplier’s PDF belong in the same monthly report. Konti reads Peruvian receipts and invoices, lets you fix the details and includes only the documents you confirm.
 
-- `POST /documents` recibe multipart con file, source y qr opcional. Máximo 10 MiB por JPG, PNG, WebP o PDF.
-- La app detecta el QR en la captura o imagen y lo adjunta al subir. Con QR válido, el comprobante se guarda leído al momento. Sin QR, su ID pasa a la cola y Gemma 4 lo lee desde Workers AI (`AI`), hasta 10 a la vez (`maxConcurrency`). De un PDF se lee su texto; si es un escaneo no tiene texto y se completa a mano. El QR no trae el nombre del comercio ni la moneda: el nombre se toma de un comprobante anterior del mismo RUC y la moneda se asume en soles hasta que el usuario la cambie.
-- `GET /documents?month=YYYY-MM` agrupa por emisión, usando la captura en Lima si falta la fecha. El comprobante puede cambiar de mes al leerse.
-- `GET /documents/:id`, `GET /documents/:id/image`, `PATCH /documents/:id` y `DELETE /documents/:id` trabajan sobre documentos propios. Para confirmar usa confirmed=true. Los posibles duplicados requieren allowDuplicate=true.
-- `POST /documents/:id/retry` repite una lectura fallida. Una lectura sin respuesta durante 15 minutos se considera fallida.
-- `GET /exports?month=YYYY-MM` entrega un ZIP con CSV UTF-8 y originales confirmados. Añade `&format=csv` para obtener solo la tabla. Si falta un original en R2, el ZIP incluye `ORIGINALES-AUSENTES.txt`.
-- `DELETE /me` elimina los originales y la cuenta.
+## From receipt to ZIP
 
-Límites: 30 subidas o reintentos por minuto y usuario (`UPLOADS`) y `OCR_MONTHLY_LIMIT` lecturas con IA al mes entre todos los usuarios. Al superar el tope, los comprobantes sin QR se completan a mano.
+1. **Capture or import.** Take a photo or share a JPG, PNG, WebP or PDF up to 10 MiB with the mobile app.
+2. **Check the details.** A valid QR skips the AI queue. Otherwise Workers AI reads the image or the text in the PDF. Enter scanned PDFs without readable text by hand. Check the currency and merchant carefully. The QR omits both, so Konti starts with soles and can reuse a name from an earlier receipt with the same RUC.
+3. **Confirm and export.** Review possible duplicates. Select a month and share the CSV alone or the ZIP with the original files. A missing original appears in `ORIGINALES-AUSENTES.txt`.
 
-Las pruebas del Worker aplican las migraciones sobre una D1 local, sin servicios externos.
+The issue date determines the month. Until Konti reads it, the app uses the capture date in Lima. A receipt can move to a different month after processing.
 
-## Publicar
+## Local development
 
-Cada push a `master` que cambia el Worker lo publica en `api.konti.dev` desde Cloudflare (Workers Builds, en los ajustes de `konti-api`). Compila, aplica las migraciones pendientes de D1 y despliega. Si una migración falla, no se despliega. Las migraciones corren antes que el código nuevo, así que deben ser compatibles con la versión publicada.
+Use Node.js 24, pnpm 12.4.1 and an Expo SDK 58 development build. To work on the [public site](apps/landing) alone, install dependencies and run `pnpm --filter @repo/landing dev`.
 
-La base D1 `konti`, el bucket `app-konti` y la cola `konti-ocr` están en la misma cuenta que la zona `konti.dev`. Los secretos de `.dev.vars.example` se cargan una sola vez en los ajustes del Worker.
+```sh
+git clone https://github.com/edzondev/konti.git
+cd konti
+pnpm install --frozen-lockfile
+cp apps/worker/.dev.vars.example apps/worker/.dev.vars
+```
 
-- Google: el cliente web debe tener `https://api.konti.dev/api/auth/callback/google` como URI de redirección.
-- App: `EXPO_PUBLIC_API_URL=https://api.konti.dev` se define en EAS. Desde `apps/mobile`, compila con `eas build --platform android --profile production` y luego envía esa compilación a la prueba cerrada de Google Play con `eas workflow:run submit-android.yml`.
-- Si el cambio de la app es solo de JavaScript y no sube la versión, publícalo sin pasar por Google Play con `eas workflow:run update-android.yml`.
+Set the Worker variables. Register the Google callback at `<BETTER_AUTH_URL>/api/auth/callback/google`. Use an HTTPS origin reachable from the phone.
+
+```sh
+pnpm --filter @repo/worker exec cf auth login
+pnpm --filter @repo/worker db:migrate --local
+pnpm --filter @repo/worker dev
+```
+
+**Keep `--local` on the migration command. Omitting it targets production.** The Worker runs on port 8787 and simulates D1, R2 and the queue locally. AI reads still use your Cloudflare quota.
+
+Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` to the reachable Worker URL. In a second terminal, run `pnpm --filter @repo/mobile dev`. Rebuild the native client after changing file sharing support.
+
+`pnpm check` runs lint, formatting checks, type checks, tests and builds. The mobile build exports JavaScript bundles for Android and iOS. Worker tests use local D1.
+
+## Inside the Worker
+
+[Better Auth](apps/worker/src/index.ts) handles Google and Expo under `/api/auth`. Document, export and account routes require a session. Drizzle stores decimal amounts as text in D1. Keep exact arithmetic out of SQLite floating-point sums.
+
+| Request                                            | Result                                                                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `POST /documents`                                  | Upload `file`, `source` and optional `qr` as multipart data                                       |
+| `GET /documents?month=YYYY-MM`                     | List that month’s documents                                                                       |
+| `GET /documents/:id` or `GET /documents/:id/image` | Read details or retrieve the original                                                             |
+| `PATCH /documents/:id`                             | Correct fields or send `confirmed: true`. Possible duplicates also require `allowDuplicate: true` |
+| `POST /documents/:id/retry`                        | Retry a failed read. A read times out after 15 minutes                                            |
+| `GET /exports?month=YYYY-MM`                       | [Download a ZIP](apps/worker/src/export.ts) or append `&format=csv` for the table                 |
+| `DELETE /documents/:id` or `DELETE /me`            | Delete one document or the account and its originals                                              |
+
+Uploads and retries share a limit of 30 per minute per user. `OCR_MONTHLY_LIMIT` caps AI reads across all users. When it runs out, you can still enter details manually.
+
+## Releases
+
+Worker changes on `master` deploy to `api.konti.dev` through Cloudflare Workers Builds. D1 migrations run before the new code and must work with the running version. A failed migration stops deployment. Configure the secrets from the example in the Worker settings and register `https://api.konti.dev/api/auth/callback/google` with Google.
+
+For Android, set `EXPO_PUBLIC_API_URL=https://api.konti.dev` in EAS. From `apps/mobile` use `eas build --platform android --profile production` and `eas workflow:run submit-android.yml` for the closed Google Play test. Use `eas workflow:run update-android.yml` for compatible JavaScript-only changes without a version bump.

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330">
+  <title>Two approved receipts become a CSV and two originals in the monthly ZIP</title>
+  <rect width="1000" height="330" rx="18" fill="#17150f"/>
+  <g font-family="Arial,sans-serif">
+    <path fill="#fcf6e7" d="M48 55h215v231l-12 -8 -12 8 -12 -8 -12 8 -12 -8 -12 8 -12 -8 -12 8 -12 -8 -12 8 -12 -8 -12 8 -12 -8 -12 8 -12 -8 -12 8 -12 -8 -11 8Z"/>
+    <g fill="#28251b">
+      <text x="72" y="99" font-weight="bold" font-size="25">B001-0042</text>
+      <text x="72" y="133" font-size="20">08 / 01 / 2026</text>
+      <path stroke="#b3a995" stroke-dasharray="4 4" stroke-width="2" d="M72 154H238"/>
+      <text x="72" y="200" font-size="34" font-weight="bold">S/ 87.40</text>
+      <path stroke="#463f30" stroke-width="19" stroke-dasharray="3 4 2 1 5 2 2 4" d="M73 237H238"/>
+    </g>
+    <path d="M288 164h42m-12 -12 12 12 -12 12m326 -12h42m-12 -12 12 12 -12 12" fill="none" stroke="#e2a654" stroke-width="3"/>
+    <g fill="#fcf6e7" font-size="23">
+      <text x="364" y="85" fill="#e2a654" font-size="20">ENERO 2026</text>
+      <text x="399" y="140">B001-0042</text><text x="608" y="140" text-anchor="end">87.40</text>
+      <text x="399" y="189">F001-0081</text><text x="608" y="189" text-anchor="end">32.60</text>
+      <path stroke="#a9d9a1" fill="none" stroke-width="4" d="M365 130l7 7 13 -16m-20 58 7 7 13 -16"/>
+      <path stroke="#504537" d="M364 214H608"/>
+      <text x="608" y="257" text-anchor="end" font-weight="bold" font-size="29">S/ 120.00</text>
+    </g>
+    <path fill="#e2a654" d="M719 98q0 -10 10 -10h78l21 19h114q11 0 11 11v124H719Z"/>
+    <rect x="719" y="129" width="234" height="124" rx="9" fill="#ffda91"/>
+    <text x="836" y="180" text-anchor="middle" font-size="22" fill="#292219" font-weight="bold">Konti-2026-01.zip</text>
+    <text x="836" y="216" text-anchor="middle" font-size="20" fill="#55432b">CSV + JPG + PDF</text>
+  </g>
+</svg>
