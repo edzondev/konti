@@ -1,11 +1,22 @@
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler, type ValidationTargets } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { vValidator } from "@hono/valibot-validator";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { fields, invalid, parseQr, type Field, type Receipt } from "@repo/receipt";
+import * as v from "valibot";
+import { fields, invalid, parseQr, type Field } from "@repo/receipt";
 import { auth, connect, type Db, type Env } from "./db";
 import { aiUsage, ANONYMOUS, documents as d, monthlySends, profile, user } from "./schema";
 import { duplicate, read } from "./read";
-import { columns, fromLegacy, isReady, receiptOf, view, withoutBadIgv, type Row } from "./receipt";
+import {
+  Changes,
+  columns,
+  fromLegacy,
+  isReady,
+  receiptOf,
+  view,
+  withoutBadIgv,
+  type Row,
+} from "./receipt";
 import { archive } from "./export";
 type App = { Bindings: Env; Variables: { db: Db; uid: string } };
 const app = new Hono<App>();
@@ -38,23 +49,20 @@ async function monthRows(c: Context<App>, month: string) {
     )
     .orderBy(sql`${d.issueDate} desc nulls first`, desc(d.createdAt));
 }
-const isMonth = (value: unknown) =>
-  typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-const validMonth: MiddlewareHandler<App> = async (c, next) => {
-  if (!isMonth(c.req.query("month"))) return c.json({ error: "Mes inválido" }, 400);
-  await next();
-};
-async function jsonBody(c: Context<App>) {
-  const body: unknown = await c.req.json().catch(() => null);
-  return body && typeof body === "object" && !Array.isArray(body)
-    ? (body as Record<string, unknown>)
-    : null;
-}
+/** Valida la entrada con un esquema y responde el error con el formato de la API. */
+const validate = <T extends v.GenericSchema, K extends keyof ValidationTargets>(
+  target: K,
+  schema: T,
+  error: string,
+) =>
+  vValidator(target, schema, (result, c) => (result.success ? undefined : c.json({ error }, 400)));
+const Month = v.object({ month: v.pipe(v.string(), v.regex(/^\d{4}-(0[1-9]|1[0-2])$/)) });
+const validMonth = validate("query", Month, "Mes inválido");
 app.get("/documents", validMonth, async (c) =>
-  c.json((await monthRows(c, c.req.query("month")!)).map(view)),
+  c.json((await monthRows(c, c.req.valid("query").month)).map(view)),
 );
 app.get("/exports", validMonth, async (c) => {
-  const month = c.req.query("month")!;
+  const month = c.req.valid("query").month;
   const ready = (await monthRows(c, month)).filter(isReady);
   if (!ready.length) return c.json({ error: "No hay comprobantes listos" }, 409);
   return archive(c.env.FILES, ready, month);
@@ -76,6 +84,12 @@ const limitReads: MiddlewareHandler<App> = async (c, next) => {
   if (!success) return c.json({ error: "Espera un minuto antes de guardar más" }, 429);
   await next();
 };
+/** Un QR de SUNAT que se puede interpretar. */
+const Qr = v.pipe(
+  v.string(),
+  v.maxLength(500),
+  v.check((value) => !!parseQr(value)),
+);
 const formats: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -98,8 +112,7 @@ app.post("/documents", limitReads, bodyLimit({ maxSize: 11 * 1024 * 1024 }), asy
   ).join("");
   const objectKey =
     "users/" + userId + "/documents/" + crypto.randomUUID() + "." + formats[file.type];
-  const metadata: Record<string, string> = {};
-  if (typeof qr === "string" && qr.length < 500 && parseQr(qr)) metadata.qr = qr;
+  const metadata: Record<string, string> = v.is(Qr, qr) ? { qr } : {};
   await c.env.FILES.put(objectKey, bytes, {
     httpMetadata: { contentType: file.type },
     customMetadata: metadata,
@@ -164,69 +177,54 @@ app.post("/documents/:id/retry", limitReads, async (c) => {
   if (row.status === "ready") return c.json({ ...view(row), failure: null });
   const file = await c.env.FILES.get(row.objectKey);
   if (!file) return c.json({ error: "El archivo ya no está disponible" }, 410);
-  const result = await read(db, c.env, row, await file.arrayBuffer(), file.customMetadata?.qr);
+  // La app puede enviar el QR para completar un comprobante cuya foto no se pudo leer.
+  const sent = v.safeParse(v.object({ qr: Qr }), await c.req.json().catch(() => null));
+  const qr = sent.success ? sent.output.qr : file.customMetadata?.qr;
+  const result = await read(db, c.env, row, await file.arrayBuffer(), qr);
   return c.json({ ...view(result.row), failure: result.failure });
 });
-/** Los campos enviados, o null si alguno tiene un tipo que no corresponde. */
-function parseChanges(body: Record<string, unknown>): Partial<Receipt> | null {
-  const changes: Record<string, string | number | null> = {};
-  for (const k of fields) {
-    const raw = body[k];
-    if (raw === undefined) continue;
-    const value = typeof raw === "string" ? raw.trim().slice(0, 200) || null : raw;
-    const ok =
-      k === "documentType"
-        ? value === "boleta" || value === "factura" || value === "unknown"
-        : k === "currency"
-          ? value === "PEN" || value === "USD"
-          : k === "totalCents" || k === "igvCents"
-            ? value === null || (Number.isSafeInteger(value) && Number(value) >= 0)
-            : value === null || typeof value === "string";
-    if (!ok) return null;
-    changes[k] =
-      k === "documentNumber" && value
-        ? String(value).toUpperCase().replace(/\s/g, "")
-        : (value as string | number | null);
-  }
-  return changes as Partial<Receipt>;
-}
-app.patch("/documents/:id", async (c) => {
-  const { db, uid } = c.var;
-  const id = c.req.param("id");
-  const row = await findOwned(c, id);
-  if (!row) return c.notFound();
-  const body = await jsonBody(c);
-  const changes = body && parseChanges(fromLegacy(body, row));
-  if (!changes) return c.json({ error: "Datos inválidos" }, 400);
-  const before = receiptOf(row);
-  const data = withoutBadIgv({ ...before, ...changes });
-  const changed = (k: Field) => k in changes && changes[k] !== before[k];
-  // Solo se valida lo que cambia: se puede completar un dato ahora y otro después.
-  const errors = invalid(data).filter(changed);
-  if (errors.length) return c.json({ error: "Revisa los campos marcados", fields: errors }, 422);
-  let { duplicateOfId } = row;
-  if (body.allowDuplicate === true) duplicateOfId = null;
-  else if (changed("issuerRuc") || changed("documentNumber"))
-    duplicateOfId = await duplicate(db, row, data);
-  // La app 2.0.0 confirma a mano y espera este aviso antes de guardar.
-  if (body.confirmed === true && duplicateOfId)
-    return c.json({ error: "Ya lo tenías registrado", duplicateOfId }, 409);
-  const [saved] = await db
-    .update(d)
-    .set({
-      ...columns(data),
-      duplicateOfId,
-      status: "ready",
-      extractionSource: row.extractionSource ?? "manual",
-      // Mide los errores de la IA, así que no cuenta lo leído por QR ni lo escrito a mano.
-      wasUserCorrected:
-        row.wasUserCorrected || (row.extractionSource === "ai" && fields.some(changed)),
-      updatedAt: new Date(),
-    })
-    .where(owned(uid, id))
-    .returning();
-  return saved ? c.json(view(saved)) : c.notFound();
-});
+app.patch(
+  "/documents/:id",
+  validate("json", v.record(v.string(), v.unknown()), "Datos inválidos"),
+  async (c) => {
+    const { db, uid } = c.var;
+    const id = c.req.param("id");
+    const row = await findOwned(c, id);
+    if (!row) return c.notFound();
+    const body = c.req.valid("json");
+    const parsed = v.safeParse(Changes, fromLegacy(body, row));
+    if (!parsed.success) return c.json({ error: "Datos inválidos" }, 400);
+    const changes = parsed.output;
+    const before = receiptOf(row);
+    const data = withoutBadIgv({ ...before, ...changes });
+    const changed = (k: Field) => k in changes && changes[k] !== before[k];
+    // Solo se valida lo que cambia: se puede completar un dato ahora y otro después.
+    const errors = invalid(data).filter(changed);
+    if (errors.length) return c.json({ error: "Revisa los campos marcados", fields: errors }, 422);
+    let { duplicateOfId } = row;
+    if (body.allowDuplicate === true) duplicateOfId = null;
+    else if (changed("issuerRuc") || changed("documentNumber"))
+      duplicateOfId = await duplicate(db, row, data);
+    // La app 2.0.0 confirma a mano y espera este aviso antes de guardar.
+    if (body.confirmed === true && duplicateOfId)
+      return c.json({ error: "Ya lo tenías registrado", duplicateOfId }, 409);
+    const [saved] = await db
+      .update(d)
+      .set({
+        ...columns(data),
+        duplicateOfId,
+        status: "ready",
+        extractionSource: row.extractionSource ?? "manual",
+        // Mide los errores de la IA, así que no cuenta lo leído por QR ni lo escrito a mano.
+        wasUserCorrected:
+          row.wasUserCorrected || (row.extractionSource === "ai" && fields.some(changed)),
+        updatedAt: new Date(),
+      })
+      .where(owned(uid, id))
+      .returning();
+    return saved ? c.json(view(saved)) : c.notFound();
+  },
+);
 app.delete("/documents/:id", async (c) => {
   const row = await findOwned(c, c.req.param("id"));
   if (!row) return c.notFound();
@@ -234,21 +232,16 @@ app.delete("/documents/:id", async (c) => {
   await c.var.db.delete(d).where(eq(d.id, row.id));
   return c.body(null, 204);
 });
+const Account = v.object({
+  accountantEmail: v.nullable(v.pipe(v.string(), v.trim(), v.email(), v.maxLength(254))),
+});
 async function account(c: Context<App>) {
   const [row] = await c.var.db.select().from(profile).where(eq(profile.userId, c.var.uid));
   return { accountantEmail: row?.accountantEmail ?? null, plan: row?.plan ?? "free" };
 }
 app.get("/me", async (c) => c.json(await account(c)));
-app.patch("/me", async (c) => {
-  const email = (await jsonBody(c))?.accountantEmail;
-  const accountantEmail = typeof email === "string" ? email.trim() : email;
-  if (
-    accountantEmail !== null &&
-    (typeof accountantEmail !== "string" ||
-      accountantEmail.length > 254 ||
-      !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(accountantEmail))
-  )
-    return c.json({ error: "Revisa el correo" }, 400);
+app.patch("/me", validate("json", Account, "Revisa el correo"), async (c) => {
+  const { accountantEmail } = c.req.valid("json");
   await c.var.db
     .insert(profile)
     .values({ userId: c.var.uid, accountantEmail })
@@ -261,16 +254,17 @@ app.get("/sends", validMonth, async (c) =>
     await c.var.db
       .select({ sentAt: monthlySends.sentAt })
       .from(monthlySends)
-      .where(and(eq(monthlySends.userId, c.var.uid), eq(monthlySends.month, c.req.query("month")!)))
+      .where(
+        and(eq(monthlySends.userId, c.var.uid), eq(monthlySends.month, c.req.valid("query").month)),
+      )
       .orderBy(desc(monthlySends.sentAt)),
   ),
 );
-app.post("/sends", async (c) => {
-  const month = (await jsonBody(c))?.month;
-  if (!isMonth(month)) return c.json({ error: "Mes inválido" }, 400);
+app.post("/sends", validate("json", Month, "Mes inválido"), async (c) => {
+  const { month } = c.req.valid("json");
   const [sent] = await c.var.db
     .insert(monthlySends)
-    .values({ userId: c.var.uid, month: month as string })
+    .values({ userId: c.var.uid, month })
     .returning({ sentAt: monthlySends.sentAt });
   return c.json(sent, 201);
 });

@@ -16,7 +16,11 @@ const cookie = { Cookie: "better-auth.session_token=test" };
 const dispatch = (path: string, init?: RequestInit) =>
   worker.fetch(new Request("https://konti.test" + path, init), env);
 const request = async (path: string, method = "GET", body?: BodyInit) =>
-  dispatch(path, { method, body, headers: cookie });
+  dispatch(path, {
+    method,
+    body,
+    headers: typeof body === "string" ? { ...cookie, "Content-Type": "application/json" } : cookie,
+  });
 const patch = (id: string, body: object) =>
   request("/documents/" + id, "PATCH", JSON.stringify(body));
 const find = async (id: string) =>
@@ -141,6 +145,12 @@ it("con QR devuelve el comprobante leído sin usar la IA", async () => {
 it("al reintentar un comprobante con QR tampoco usa la IA", async () => {
   const { id } = await addDocument({ status: "failed", documentNumber: null, qr: QR });
   const res = await request(`/documents/${id}/retry`, "POST");
+  expect(await res.json()).toMatchObject({ status: "ready", documentNumber: "B003-32" });
+  expect(run).not.toHaveBeenCalled();
+});
+it("completa un comprobante sin leer con el QR que envía la app", async () => {
+  const { id } = await addDocument({ status: "failed", documentNumber: null });
+  const res = await request(`/documents/${id}/retry`, "POST", JSON.stringify({ qr: QR }));
   expect(await res.json()).toMatchObject({ status: "ready", documentNumber: "B003-32" });
   expect(run).not.toHaveBeenCalled();
 });
@@ -317,7 +327,7 @@ it("entrega un ZIP con el Excel y los originales listos", async () => {
   const res = await request("/exports?month=2026-01");
   const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
   expect(Object.keys(zip)).toHaveLength(2);
-  const sheet = strFromU8(unzipSync(zip["2026-01.xlsx"]!)["xl/worksheets/sheet1.xml"]!);
+  const sheet = strFromU8(unzipSync(zip["2026-01.xlsx"]!)["xl/sharedStrings.xml"]!);
   expect(sheet).toContain(row.documentNumber);
   expect(sheet).not.toContain("Ignorar");
   const name = `2026-01-01_20100070970_${row.documentNumber}_${row.id}.jpg`;

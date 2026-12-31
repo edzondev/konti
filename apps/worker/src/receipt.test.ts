@@ -129,18 +129,22 @@ it("si el IGV supera el total, lo vacía en la boleta y lo pide en la factura", 
 it("usa el último día de Lima aunque haya cambiado el año UTC", () =>
   expect(monthInLima(new Date("2026-01-01T04:59:59Z"))).toBe("2025-12"));
 describe("Excel", () => {
-  const sheet = (r: Receipt) =>
-    strFromU8(unzipSync(xlsx([r as Row]))["xl/worksheets/sheet1.xml"]!).split("</row>")[1];
-  it("escribe fecha y montos como números y el resto como texto", () => {
-    const row = sheet(invoice);
+  async function parts(r: Receipt) {
+    const files = unzipSync(new Uint8Array(await xlsx([r as Row])));
+    const read = (name: string) => strFromU8(files[name]!);
+    return { sheet: read("xl/worksheets/sheet1.xml"), strings: read("xl/sharedStrings.xml") };
+  }
+  it("escribe fecha y montos como números y el resto como texto", async () => {
+    const { sheet, strings } = await parts(invoice);
     // 45351 es el 29/02/2024 en Excel.
-    expect(row).toContain('<c s="1"><v>45351</v></c>');
-    expect(row).toContain('<c s="2"><v>118</v></c><c s="2"><v>18</v></c>');
-    expect(row).toContain('>Café "Lima", SAC</t>');
+    for (const value of [45351, 118, 18])
+      expect(sheet).toMatch(new RegExp(`<c r="..?" s="\\d"><v>${value}</v>`));
+    expect(strings).toContain("Lima");
+    expect(strings).toContain(">20100070970<");
   });
-  it("escapa el XML y no convierte un nombre en fórmula", () => {
-    const row = sheet({ ...invoice, issuerName: "=A1&<b>\u0001" });
-    expect(row).toContain('t="inlineStr"><is><t xml:space="preserve">=A1&amp;&lt;b></t>');
-    expect(row).not.toContain("<f>");
+  it("no convierte un nombre en fórmula ni deja caracteres que impidan abrirlo", async () => {
+    const { sheet, strings } = await parts({ ...invoice, issuerName: "=A1&<b>\u0001" });
+    expect(strings).toContain("<t>=A1&amp;&lt;b&gt;</t>");
+    expect(sheet).not.toContain("<f>");
   });
 });

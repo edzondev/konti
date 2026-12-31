@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./index.ts",
-    "./legacy": "./legacy.ts"
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@date-fns/tz": "1.5.0",
+    "date-fns": "4.4.0",
+    "valibot": "1.6.0"
   }
 }

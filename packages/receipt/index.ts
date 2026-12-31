@@ -1,3 +1,7 @@
+import { tz } from "@date-fns/tz";
+import { format, isValid, parseISO } from "date-fns";
+import * as v from "valibot";
+
 export const fields = [
   "issuerName",
   "issuerRuc",
@@ -40,19 +44,47 @@ export type DocumentRow = Receipt & {
   createdAt: string;
 };
 
-export function ruc(value: string) {
-  if (!/^(10|15|16|17|20)\d{9}$/.test(value)) return false;
+/** Dígito verificador, módulo 11. */
+function checkDigit(value: string) {
   const sum = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((n, w, i) => n + w * Number(value[i]), 0);
   return (11 - (sum % 11)) % 10 === Number(value[10]);
 }
-export const dni = (value: string) => /^\d{8}$/.test(value);
-export function date(value: string) {
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !isNaN(Date.parse(value)) &&
-    new Date(value).toISOString().startsWith(value)
-  );
-}
+const Ruc = v.pipe(v.string(), v.regex(/^(10|15|16|17|20)\d{9}$/), v.check(checkDigit));
+const Dni = v.pipe(v.string(), v.regex(/^\d{8}$/));
+const IsoDate = v.pipe(
+  v.string(),
+  v.isoDate(),
+  v.check((value) => isValid(parseISO(value))),
+);
+export const ruc = (value: string) => v.is(Ruc, value);
+export const dni = (value: string) => v.is(Dni, value);
+export const date = (value: string) => v.is(IsoDate, value);
+
+const Cents = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const common = {
+  issuerName: v.nullable(v.string()),
+  issuerRuc: Ruc,
+  documentType: v.picklist(["boleta", "factura"]),
+  documentNumber: v.pipe(v.string(), v.regex(/^[A-Z0-9]{1,4}-\d{1,8}$/)),
+  issueDate: IsoDate,
+  currency: v.picklist(["PEN", "USD"]),
+  totalCents: v.pipe(Cents, v.minValue(1)),
+};
+const igvFits = (r: { totalCents: number; igvCents: number | null }) =>
+  (r.igvCents ?? 0) <= r.totalCents;
+/** En una boleta, el documento del cliente y el IGV son opcionales. */
+const Boleta = v.pipe(
+  v.object({
+    ...common,
+    buyerDoc: v.nullable(v.union([Ruc, Dni])),
+    igvCents: v.nullable(Cents),
+  }),
+  v.forward(v.partialCheck([["totalCents"], ["igvCents"]], igvFits), ["igvCents"]),
+);
+const Factura = v.pipe(
+  v.object({ ...common, buyerDoc: Ruc, igvCents: Cents }),
+  v.forward(v.partialCheck([["totalCents"], ["igvCents"]], igvFits), ["igvCents"]),
+);
 /**
  * "1,234.50", "1.234,50" y "S/ 25,90" → 123450, 123450 y 2590 céntimos.
  * Lo ambiguo o inválido queda en null para que el usuario lo revise.
@@ -68,19 +100,9 @@ export function parseCents(raw: string | null) {
 }
 /** Campos cuyo valor no es válido. Un campo opcional vacío sí lo es. */
 export function invalid(r: Receipt): Field[] {
-  const invoice = r.documentType === "factura";
-  const valid: Record<Field, boolean> = {
-    issuerName: true,
-    issuerRuc: ruc(r.issuerRuc ?? ""),
-    documentType: r.documentType !== "unknown",
-    documentNumber: /^[A-Z0-9]{1,4}-\d{1,8}$/.test(r.documentNumber ?? ""),
-    issueDate: date(r.issueDate ?? ""),
-    buyerDoc: r.buyerDoc ? ruc(r.buyerDoc) || (!invoice && dni(r.buyerDoc)) : !invoice,
-    currency: true,
-    totalCents: (r.totalCents ?? 0) > 0,
-    igvCents: r.igvCents === null ? !invoice : r.totalCents === null || r.igvCents <= r.totalCents,
-  };
-  return fields.filter((k) => !valid[k]);
+  const { issues } = v.safeParse(r.documentType === "factura" ? Factura : Boleta, r);
+  const wrong = issues?.map((issue) => v.getDotPath(issue));
+  return fields.filter((k) => wrong?.includes(k));
 }
 /** Datos obligatorios que faltan o no son válidos. La factura exige además RUC del cliente e IGV. */
 export function missing(r: Receipt): Field[] {
@@ -118,6 +140,6 @@ export function parseQr(raw: string): Receipt | null {
     currency: "PEN",
   };
 }
-export function monthInLima(now = new Date()) {
-  return new Date(now.getTime() - 5 * 3600000).toISOString().slice(0, 7);
-}
+/** Para date-fns: calcula en hora de Lima sin importar la del equipo. */
+export const lima = tz("America/Lima");
+export const monthInLima = (now = new Date()) => format(now, "yyyy-MM", { in: lima });
