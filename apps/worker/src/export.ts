@@ -19,7 +19,7 @@ const headers = [
   "Total",
   "IGV",
 ];
-/** Un libro con una hoja: fechas y montos como números, para que se puedan sumar. */
+/** A workbook with one sheet: dates and amounts are numbers, so they can be added up. */
 export function xlsx(rows: Row[]) {
   const lines = rows
     .map(receiptOf)
@@ -49,9 +49,9 @@ export function archive(files: R2Bucket, rows: Row[], month: string) {
       if (file) yield { name, input: file.body };
       else missing.push(name);
     }
-    // La respuesta ya empezó: lanzar un error aquí entregaría un ZIP corrupto con estado 200.
+    // The response has already started: throwing here would deliver a corrupt ZIP with status 200.
     if (missing.length) {
-      console.error("Originales ausentes", { missing });
+      console.error("Missing originals", { missing });
       yield { name: "ORIGINALES-AUSENTES.txt", input: missing.join("\r\n") };
     }
   }

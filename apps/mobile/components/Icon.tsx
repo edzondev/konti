@@ -1,4 +1,4 @@
-// Cada ícono se importa de su archivo: desde el índice, Metro mete la librería entera en la app.
+// Each icon is imported from its own file: from the index, Metro would bundle the whole library.
 import CalendarCheck from "lucide-react-native/icons/calendar-check";
 import Camera from "lucide-react-native/icons/camera";
 import Check from "lucide-react-native/icons/check";
@@ -16,20 +16,20 @@ import UserRound from "lucide-react-native/icons/user-round";
 import { withUniwind } from "uniwind";
 
 const icons = {
-  atras: ChevronLeft,
-  sigue: ChevronRight,
-  abre: ChevronDown,
-  elegido: Check,
-  ojo: CircleAlert,
-  hoy: CalendarCheck,
-  recibo: ReceiptText,
-  camara: Camera,
-  galeria: Image,
-  persona: UserRound,
-  correo: Mail,
+  back: ChevronLeft,
+  forward: ChevronRight,
+  expand: ChevronDown,
+  check: Check,
+  alert: CircleAlert,
+  today: CalendarCheck,
+  receipt: ReceiptText,
+  camera: Camera,
+  gallery: Image,
+  person: UserRound,
+  mail: Mail,
   excel: FileText,
-  enviar: Share,
-  subir: CloudUpload,
+  share: Share,
+  upload: CloudUpload,
 };
 export type IconName = keyof typeof icons;
 
@@ -40,14 +40,14 @@ function Glyph({ name, size = 23, color }: { name: IconName; size?: number; colo
 const Styled = withUniwind(Glyph);
 
 const tints = {
-  texto: "accent-texto",
-  suave: "accent-suave",
-  gris: "accent-gris",
-  azul: "accent-azul",
-  aviso: "accent-texto-aviso",
-  claro: "accent-tarjeta",
+  ink: "accent-ink",
+  muted: "accent-muted",
+  gray: "accent-gray",
+  blue: "accent-blue",
+  warning: "accent-warning-ink",
+  light: "accent-card",
 };
 export type Tint = keyof typeof tints;
-export function Icon({ tint = "texto", ...props }: { name: IconName; size?: number; tint?: Tint }) {
+export function Icon({ tint = "ink", ...props }: { name: IconName; size?: number; tint?: Tint }) {
   return <Styled {...props} colorClassName={tints[tint]} />;
 }

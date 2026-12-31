@@ -5,7 +5,7 @@ import { afterAll, vi } from "vitest";
 import type { Env } from "./db";
 import { aiUsage, documents, user } from "./schema";
 
-/** D1 local con las migraciones reales, para probar las consultas tal como se ejecutan. */
+/** Local D1 with the real migrations, to test the queries exactly as they run. */
 const miniflare = new Miniflare(
   convertV4MiniflareOptions({
     modules: true,
@@ -57,7 +57,7 @@ export async function reset() {
 
 type NewDocument = Partial<typeof documents.$inferInsert> & { qr?: string };
 let counter = 0;
-/** Boleta completa y leída, con su archivo guardado. */
+/** A complete boleta that was read, with its file stored. */
 export async function addDocument({ qr, ...values }: NewDocument = {}) {
   const key = `file-${++counter}.jpg`;
   await env.FILES.put(key, new TextEncoder().encode(key).buffer as ArrayBuffer, {

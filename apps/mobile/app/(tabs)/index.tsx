@@ -1,10 +1,10 @@
 import type { DocumentRow } from "@repo/receipt";
 import { router } from "expo-router";
 import { View } from "react-native";
-import { LoadError, Standing, type Action } from "../../components/Aviso";
+import { LoadError, Standing, type Action } from "../../components/Notice";
 import { Button, Link, RoundButton } from "../../components/Button";
 import { Card, Row } from "../../components/Card";
-import { Mascota } from "../../components/Mascota";
+import { Mascot } from "../../components/Mascot";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { SectionTitle, T, Title } from "../../components/Text";
@@ -28,7 +28,7 @@ function Task({
   return (
     <Card className="px-5 pt-5 pb-3.5">
       <Title size="h3">{title}</Title>
-      <T size="sub" tint="suave" className="mt-[3px]">
+      <T size="sub" tint="muted" className="mt-[3px]">
         {text}
       </T>
       <View className="mt-3.5 flex-row items-center gap-3.5">
@@ -66,7 +66,7 @@ function PendingTask({ row }: { row: DocumentRow }) {
               },
             ),
         ]}
-        other={["Llenar a mano", () => openReceipt({ id: row.id, modo: "corregir" })]}
+        other={["Llenar a mano", () => openReceipt({ id: row.id, mode: "correct" })]}
       />
     );
   if (row.missing.length)
@@ -88,25 +88,20 @@ function PendingTask({ row }: { row: DocumentRow }) {
 function UpToDate({ rows }: { rows: DocumentRow[] }) {
   const month = monthName();
   const { data: sentAt } = useLastSend();
-  // Si se agregó algo después del último envío, conviene volver a enviarlo.
+  // If something was added after the last send, it is worth sending again.
   const sent = !!sentAt && rows.every((row) => row.createdAt <= sentAt);
   return (
     <View className="mt-1.5">
       <View className="-mt-7.5 items-end pr-3.5">
-        <Mascota plain gesto="aldia" size={150} />
+        <Mascot plain pose="upToDate" size={150} />
       </View>
-      <Card tone="azul" className="px-5 pt-6 pb-5">
-        <Title tint="claro">{capital(month)} está al día</Title>
-        <T tint="cielo" className="mt-1">
+      <Card tone="blue" className="px-5 pt-6 pb-5">
+        <Title tint="light">{capital(month)} está al día</Title>
+        <T tint="sky" className="mt-1">
           {sent ? `Ya compartiste ${month} con tu contador.` : "Ya puedes enviarlo a tu contador."}
         </T>
         {!sent && (
-          <Button
-            tone="claro"
-            icon="enviar"
-            className="mt-5"
-            onPress={() => router.push("/enviar")}
-          >
+          <Button tone="light" icon="share" className="mt-5" onPress={() => router.push("/send")}>
             Enviar a mi contador
           </Button>
         )}
@@ -134,7 +129,7 @@ function Content() {
   if (!tasks && !waiting && !ready.length)
     return (
       <Standing
-        gesto="vacio"
+        pose="empty"
         title={`Toma tu primera boleta de ${monthName()}`}
         text="Después de pagar, tómale una foto. Konti la lee, la guarda y la deja lista para tu contador."
       />
@@ -146,7 +141,7 @@ function Content() {
         <Task
           title="Una foto no se pudo guardar"
           text="Tiene que ser JPG, PNG o WebP, de hasta 10 MB."
-          main={["Tomar otra", () => router.push("/camara")]}
+          main={["Tomar otra", () => router.push("/camera")]}
           other={["Descartar", () => discard(rejected)]}
         />
       )}
@@ -155,7 +150,7 @@ function Content() {
       ))}
       {!tasks && !!waiting && (
         <Standing
-          gesto="porsubir"
+          pose="toUpload"
           title={photos}
           text="Están guardadas en tu celular. Konti las sube cuando abras la app con conexión."
         />
@@ -168,8 +163,8 @@ function Content() {
             {!!tasks && !!waiting && (
               <Row
                 first
-                icon="subir"
-                look="azul"
+                icon="upload"
+                look="blue"
                 title={photos}
                 detail="Al abrir la app con conexión"
               />
@@ -188,17 +183,17 @@ function Content() {
     </>
   );
 }
-export default function Hoy() {
+export default function Today() {
   return (
     <Screen bar>
       <View className="flex-row items-center gap-3 pl-1.5">
         <View className="flex-1">
           <Title size="h1">Hoy</Title>
-          <T size="sub" tint="suave">
+          <T size="sub" tint="muted">
             {capital(today())}
           </T>
         </View>
-        <RoundButton icon="persona" label="Perfil" onPress={() => router.push("/perfil")} />
+        <RoundButton icon="person" label="Perfil" onPress={() => router.push("/profile")} />
       </View>
       <Content />
     </Screen>

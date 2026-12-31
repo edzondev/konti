@@ -11,7 +11,7 @@ import { Pressable, View, type TextInputProps } from "react-native";
 import { ApiError } from "../api";
 import { useCorrect } from "../core/documents";
 import { capital, slashed, whatIsMissing } from "../format";
-import { Heading } from "./Aviso";
+import { Heading } from "./Notice";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { Field } from "./Field";
@@ -39,7 +39,7 @@ function toReceipt(draft: Draft, currency: Receipt["currency"]): Receipt {
     issuerRuc: text("issuerRuc"),
     documentType: draft.documentType,
     documentNumber: text("documentNumber")?.toUpperCase().replace(/\s/g, "") ?? null,
-    // Una fecha a medio escribir ("20/12/20") no se toma por buena.
+    // A half-typed date ("20/12/20") is not accepted.
     issueDate:
       draft.issueDate.length === 10 && isValid(issueDate) ? format(issueDate, "yyyy-MM-dd") : null,
     buyerDoc: text("buyerDoc"),
@@ -122,7 +122,7 @@ function inputs(type: Draft["documentType"], currency: Receipt["currency"]): Inp
     invoice ? igv : client,
   ];
 }
-/** Los campos a la vista que quedaron distintos de lo guardado. */
+/** The visible fields that differ from what is saved. */
 function changedFields(draft: Draft, row: DocumentRow): Key[] {
   const saved = toDraft(row);
   const changed: Key[] = inputs(draft.documentType, row.currency)
@@ -130,7 +130,7 @@ function changedFields(draft: Draft, row: DocumentRow): Key[] {
     .filter((key) => draft[key].trim() !== saved[key]);
   return draft.documentType === row.documentType ? changed : [...changed, "documentType"];
 }
-/** Solo se valida lo que cambia. El IGV depende también del total. */
+/** Only what changes is validated. The IGV also depends on the total. */
 function validate(draft: Draft, row: DocumentRow) {
   const check = new Set(changedFields(draft, row));
   if (draft.documentType === "factura" && draft.igvCents && check.has("totalCents"))
@@ -142,7 +142,7 @@ function validate(draft: Draft, row: DocumentRow) {
     .map((input) => [input.key, input.error]);
   return { fields: Object.fromEntries(errors) as Partial<Record<TextKey, string>> };
 }
-/** El teclado numérico no tiene "/", así que las barras de la fecha se ponen solas. */
+/** The numeric keyboard has no "/", so the date's slashes are added automatically. */
 const withSlashes = (value: string) =>
   value
     .replace(/\D/g, "")
@@ -161,7 +161,7 @@ function TypePicker({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="Tipo de comprobante"
-      className="mt-4.5 flex-row rounded-full bg-tarjeta p-[5px]"
+      className="mt-4.5 flex-row rounded-full bg-card p-[5px]"
     >
       {(["boleta", "factura"] as const).map((option) => (
         <Pressable
@@ -169,9 +169,9 @@ function TypePicker({
           accessibilityRole="radio"
           accessibilityState={{ checked: option === value }}
           onPress={() => change(option)}
-          className={`h-12 flex-1 items-center justify-center rounded-full ${option === value ? "bg-azul-claro" : ""}`}
+          className={`h-12 flex-1 items-center justify-center rounded-full ${option === value ? "bg-blue-light" : ""}`}
         >
-          <T weight="fuerte" tint={option === value ? "azul" : "suave"}>
+          <T weight="strong" tint={option === value ? "blue" : "muted"}>
             {capital(option)}
           </T>
         </Pressable>
@@ -180,8 +180,8 @@ function TypePicker({
   );
 }
 
-/** Completar, corregir y llenar a mano: el mismo formulario y la misma validación. */
-export function Formulario({
+/** Completing, correcting and filling in by hand share one form and one validation. */
+export function ReceiptForm({
   row,
   saved,
 }: {
@@ -191,7 +191,7 @@ export function Formulario({
   const correct = useCorrect(row.id);
   const form = useForm({
     defaultValues: toDraft(row),
-    // Un IGV mayor que el total también se arregla cambiando el total: el error no bloquea el envío.
+    // An IGV above the total can also be fixed by changing the total, so the error never blocks submit.
     canSubmitWhenInvalid: true,
     validators: { onSubmit: ({ value }) => validate(value, row) },
     onSubmit({ value }) {
@@ -203,7 +203,7 @@ export function Formulario({
   const type = useStore(form.store, (state) => state.values.documentType);
   const wrong = useStore(form.store, (state) => !state.isFieldsValid);
   const blank = row.status === "failed";
-  // Al llenar a mano, elegir solo el tipo todavía no guarda nada útil.
+  // When filling in by hand, choosing only the type is not worth saving yet.
   const untouched = useStore(form.store, (state) =>
     changedFields(state.values, row).every((key) => blank && key === "documentType"),
   );
@@ -221,7 +221,7 @@ export function Formulario({
     <>
       <Heading
         size={72}
-        gesto={wrong ? "duda" : "falta"}
+        pose={wrong ? "doubt" : "missing"}
         title={heading.title}
         text={wrong ? mismatch : heading.text}
       />
@@ -252,7 +252,7 @@ export function Formulario({
         ))}
       </Card>
       {correct.error && (
-        <T accessibilityRole="alert" tint="aviso" className="mx-1.5 mt-3">
+        <T accessibilityRole="alert" tint="warning" className="mx-1.5 mt-3">
           {correct.error instanceof ApiError && correct.error.status === 422
             ? mismatch
             : "No se pudo guardar. Revisa tu conexión y prueba otra vez."}

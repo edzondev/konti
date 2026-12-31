@@ -2,38 +2,38 @@ import type { DocumentRow } from "@repo/receipt";
 import { Directory, File, Paths } from "expo-file-system";
 import { api, ApiError, upload, type Reading } from "../api";
 
-/** Una foto guardada en el teléfono hasta que el servidor la reciba (ADR 0005). */
+/** A photo kept on the phone until the server receives it (ADR 0005). */
 export type Pending = {
   id: string;
   userId: string;
   file: string;
   type: string;
   qr?: string;
-  /** El comprobante sin leer que esta foto reemplaza. */
+  /** The unread receipt that this photo replaces. */
   replaces?: string;
   attempts: number;
-  /** "rejected": el servidor no acepta el archivo, así que no se reintenta. */
+  /** "rejected": the server does not accept the file, so it is not retried. */
   state: "pending" | "rejected";
 };
 export type Photo = Pick<Pending, "type" | "qr" | "replaces"> & { uri: string };
 
-const folder = new Directory(Paths.document, "pendientes");
-const list = new File(folder, "lista.json");
-const draft = () => new File(folder, "lista.tmp.json");
+const folder = new Directory(Paths.document, "pending");
+const list = new File(folder, "list.json");
+const draft = () => new File(folder, "list.tmp.json");
 const photo = (item: Pending) => new File(folder, item.file);
 
 export function pending(userId?: string): Pending[] {
-  // Al reemplazar la lista se borra la anterior: si la app se cerró ahí, vale el temporal.
+  // Replacing the list deletes the old one first: if the app closed right then, use the temporary file.
   const source = list.exists ? list : draft();
   if (!source.exists) return [];
   try {
     const items: Pending[] = JSON.parse(source.textSync());
     return items.filter((item) => !userId || item.userId === userId);
   } catch {
-    return []; // La app se cerró mientras escribía la primera lista.
+    return []; // The app closed while writing the first list.
   }
 }
-// Todo es síncrono para que dos cambios a la vez no se pisen.
+// Everything is synchronous so that two changes at once do not overwrite each other.
 function save(items: Pending[]) {
   const next = draft();
   next.writeSync(JSON.stringify(items));
@@ -61,7 +61,7 @@ export type Sent =
   | { kind: "saved"; row: Reading }
   | { kind: "repeated"; row: DocumentRow }
   | { kind: "rejected" }
-  /** Sigue en el teléfono. `status` es 0 si no hubo respuesta. */
+  /** Still on the phone. `status` is 0 if there was no response. */
   | { kind: "kept"; status: number };
 
 const sending = new Set<string>();
@@ -70,14 +70,14 @@ export async function send(item: Pending): Promise<Sent> {
   try {
     const row = await upload(photo(item), item.type, item.qr);
     discard(item);
-    // La foto nueva ya está guardada; si esto falla, el usuario puede eliminar la anterior.
+    // The new photo is already saved; if this fails, the user can delete the old one.
     if (item.replaces) await api("/documents/" + item.replaces, "DELETE").catch(() => {});
     return { kind: "saved", row };
   } catch (error) {
     const { status, existing } = error instanceof ApiError ? error : { status: 0 };
     if (status === 409 && existing) {
       discard(item);
-      // Un intento anterior sí llegó, aunque no se recibió la respuesta.
+      // An earlier attempt did arrive, although its response was never received.
       if (item.attempts) return { kind: "saved", row: { ...existing, failure: null } };
       return { kind: "repeated", row: existing };
     }
@@ -88,7 +88,7 @@ export async function send(item: Pending): Promise<Sent> {
     sending.delete(item.id);
   }
 }
-/** Sube lo pendiente, una foto a la vez, y se detiene en la primera que no sale. */
+/** Uploads what is pending, one photo at a time, and stops at the first one that fails. */
 export async function flush(userId: string) {
   for (const item of pending(userId)) {
     if (item.state === "rejected" || sending.has(item.id)) continue;

@@ -3,10 +3,10 @@ import { router } from "expo-router";
 
 export type ReceiptParams = {
   id: string;
-  /** Recién tomado: se abre sobre la cámara. */
-  nueva?: "1";
+  /** Just taken: it opens over the camera. */
+  justTaken?: "1";
   failure?: Failure;
-  modo?: "ver" | "corregir" | "eliminar";
+  mode?: "view" | "correct" | "remove";
 };
 export const openReceipt = (params: ReceiptParams) =>
-  router.push({ pathname: "/comprobante/[id]", params });
+  router.push({ pathname: "/receipt/[id]", params });

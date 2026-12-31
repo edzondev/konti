@@ -1,6 +1,6 @@
 /**
- * Datos del titular / responsable legal.
- * Dummy hasta registrar la entidad real — un solo lugar para ambas páginas.
+ * Details of the owner / legally responsible party.
+ * Placeholder until the real entity is registered: a single place for both pages.
  */
 export const legalEntity = {
   name: "Konti",

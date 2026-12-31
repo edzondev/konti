@@ -26,7 +26,7 @@ ALTER TABLE `documents` ADD `currency` text;--> statement-breakpoint
 ALTER TABLE `documents` ADD `total_cents` integer;--> statement-breakpoint
 ALTER TABLE `documents` ADD `igv_cents` integer;--> statement-breakpoint
 CREATE INDEX `documents_user_number_idx` ON `documents` (`user_id`,`issuer_ruc`,`document_number`);--> statement-breakpoint
--- Montos guardados siempre con dos decimales ("1234.50"). El IGV mayor que el total se vacía en boletas.
+-- Amounts were always stored with two decimals ("1234.50"). An IGV above the total is cleared on boletas.
 UPDATE `documents` SET
 	`issuer_ruc` = `issuer_tax_id`,
 	`buyer_doc` = `client_tax_id`,
@@ -39,4 +39,4 @@ UPDATE `documents` SET
 	`extraction_source` = CASE `extraction_source` WHEN 'ocr' THEN 'ai' ELSE `extraction_source` END,
 	`duplicate_of_id` = CASE WHEN `confirmed` THEN NULL ELSE `duplicate_of_id` END;
 --> statement-breakpoint
-INSERT INTO `ai_usage` (`user_id`, `month`, `reads`) SELECT 'anonimo', `month`, `pages` FROM `ocr_usage`;
+INSERT INTO `ai_usage` (`user_id`, `month`, `reads`) SELECT 'anonymous', `month`, `pages` FROM `ocr_usage`;

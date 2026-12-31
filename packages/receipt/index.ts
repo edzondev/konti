@@ -14,28 +14,28 @@ export const fields = [
   "igvCents",
 ] as const;
 export type Field = (typeof fields)[number];
-/** Lo que dice el comprobante. Los montos van en céntimos. */
+/** What the receipt says. Amounts are in cents. */
 export type Receipt = {
   issuerName: string | null;
   issuerRuc: string | null;
   documentType: "boleta" | "factura" | "unknown";
   documentNumber: string | null;
-  issueDate: string | null; // AAAA-MM-DD
-  buyerDoc: string | null; // DNI o RUC del cliente
+  issueDate: string | null; // YYYY-MM-DD
+  buyerDoc: string | null; // The buyer's DNI or RUC
   currency: "PEN" | "USD";
   totalCents: number | null;
   igvCents: number | null;
 };
 /**
- * Por qué no se pudo leer: foto ilegible, falla del servicio, otro tipo de documento o tope del mes.
- * Solo llega en la respuesta de la lectura, no se guarda.
+ * Why it could not be read: unreadable photo, service failure, another kind of document or monthly limit.
+ * It only comes in the read response and is not stored.
  */
 export type Failure = "unreadable" | "unavailable" | "not_receipt" | "limit";
 export type DocumentRow = Receipt & {
   id: string;
-  /** "failed" si la lectura no terminó. */
+  /** "failed" if the read did not finish. */
   status: "failed" | "ready";
-  /** Completo y sin duplicado por resolver: suma en el mes y se envía. */
+  /** Complete and with no duplicate to resolve: it adds to the month and is sent. */
   ready: boolean;
   missing: Field[];
   duplicateOfId: string | null;
@@ -44,7 +44,7 @@ export type DocumentRow = Receipt & {
   createdAt: string;
 };
 
-/** Dígito verificador, módulo 11. */
+/** Check digit, modulo 11. */
 function checkDigit(value: string) {
   const sum = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((n, w, i) => n + w * Number(value[i]), 0);
   return (11 - (sum % 11)) % 10 === Number(value[10]);
@@ -74,7 +74,7 @@ const common = {
 };
 const igvFits = (r: { totalCents: number; igvCents: number | null }) =>
   (r.igvCents ?? 0) <= r.totalCents;
-/** En una boleta, el documento del cliente y el IGV son opcionales. */
+/** On a boleta, the buyer's document and the IGV are optional. */
 const Boleta = v.pipe(
   v.object({
     ...common,
@@ -88,8 +88,8 @@ const Factura = v.pipe(
   v.forward(v.partialCheck([["totalCents"], ["igvCents"]], igvFits), ["igvCents"]),
 );
 /**
- * "1,234.50", "1.234,50" y "S/ 25,90" → 123450, 123450 y 2590 céntimos.
- * Lo ambiguo o inválido queda en null para que el usuario lo revise.
+ * "1,234.50", "1.234,50" and "S/ 25,90" → 123450, 123450 and 2590 cents.
+ * Anything ambiguous or invalid becomes null so that the user checks it.
  */
 export function parseCents(raw: string | null) {
   const text = (raw ?? "").replace(/\s/g, "").replace(/^(S\/\.?|US\$|\$|PEN|USD)/i, "");
@@ -100,13 +100,13 @@ export function parseCents(raw: string | null) {
   const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(value);
   return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : null;
 }
-/** Campos cuyo valor no es válido. Un campo opcional vacío sí lo es. */
+/** Fields whose value is not valid. An empty optional field is valid. */
 export function invalid(r: Receipt): Field[] {
   const { issues } = v.safeParse(r.documentType === "factura" ? Factura : Boleta, r);
   const wrong = issues?.map((issue) => v.getDotPath(issue));
   return fields.filter((k) => wrong?.includes(k));
 }
-/** Datos obligatorios que faltan o no son válidos. La factura exige además RUC del cliente e IGV. */
+/** Required fields that are missing or invalid. A factura also requires the buyer's RUC and the IGV. */
 export function missing(r: Receipt): Field[] {
   const optional: Field[] = r.documentType === "factura" ? [] : ["buyerDoc", "igvCents"];
   return invalid(r).filter((k) => !optional.includes(k));
@@ -138,10 +138,10 @@ export function parseQr(raw: string): Receipt | null {
     totalCents,
     buyerDoc: client && (dni(client) || ruc(client)) ? client : null,
     issuerName: null,
-    // El QR de SUNAT no trae la moneda: se asume soles.
+    // SUNAT's QR has no currency: soles are assumed.
     currency: "PEN",
   };
 }
-/** Para date-fns: calcula en hora de Lima sin importar la del equipo. */
+/** For date-fns: computes in Lima time regardless of the device's time zone. */
 export const lima = tz("America/Lima");
 export const monthInLima = (now = new Date()) => format(now, "yyyy-MM", { in: lima });

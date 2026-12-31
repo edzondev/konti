@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 const statements = (name: string) =>
   readFileSync("drizzle/" + name + ".sql", "utf8").split("--> statement-breakpoint");
 
-it("convierte los comprobantes de la 2.0.0", async () => {
+it("converts the receipts from 2.0.0", async () => {
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -31,7 +31,7 @@ it("convierte los comprobantes de la 2.0.0", async () => {
       ["d", null, "unknown", null, null, null, 0, null],
     ];
     await db.batch(old.map((values) => insert.bind(...values)));
-    await apply("0001_etapa_1");
+    await apply("0001_stage_1");
     const { results } = await db
       .prepare(
         "SELECT id, issuer_ruc ruc, buyer_doc buyer, currency, total_cents total, igv_cents igv, extraction_source source, duplicate_of_id dup FROM documents ORDER BY id",
@@ -53,7 +53,7 @@ it("convierte los comprobantes de la 2.0.0", async () => {
       { ...same, id: "d", buyer: null, total: null, igv: null, source: null, dup: null },
     ]);
     expect((await db.prepare("SELECT * FROM ai_usage").all()).results).toEqual([
-      { user_id: "anonimo", month: "2026-12", reads: 7 },
+      { user_id: "anonymous", month: "2026-12", reads: 7 },
     ]);
   } finally {
     await miniflare.dispose();

@@ -78,6 +78,6 @@ Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_REA
 
 Los cambios del Worker en `master` se despliegan en `api.konti.dev` con Cloudflare Workers Builds. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue. Después de cada fusión, comprueba en **Workers & Pages > konti-api > Deployments** que la versión nueva quedó activa. Configura los secretos del ejemplo en el Worker y registra `https://api.konti.dev/api/auth/callback/google` en Google.
 
-Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `Lectura fallida`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
+Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `AI read failed`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
 
 Para Android define `EXPO_PUBLIC_API_URL=https://api.konti.dev` en EAS. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.

@@ -36,12 +36,12 @@ beforeEach(async () => {
   await db.delete(session);
 });
 
-it("get-session sin cookie responde sesión vacía", async () => {
+it("answers get-session without a cookie with an empty session", async () => {
   const res = await dispatch("/api/auth/get-session");
   expect(res.status).toBe(200);
   expect(await res.json()).toBeNull();
 });
-it("inicia el flujo de Google para el cliente móvil", async () => {
+it("starts the Google flow for the mobile client", async () => {
   const res = await dispatch("/api/auth/sign-in/social", {
     method: "POST",
     headers: {
@@ -55,7 +55,7 @@ it("inicia el flujo de Google para el cliente móvil", async () => {
   expect(body.url).toMatch(/^https:\/\/accounts\.google\.com\//);
   expect(body.redirect).toBe(true);
 });
-it("lee la sesión y permite listar comprobantes", async () => {
+it("reads the session and allows listing receipts", async () => {
   const cookie = await signInSession();
   const current = await dispatch("/api/auth/get-session", { headers: { Cookie: cookie } });
   expect(current.status).toBe(200);
@@ -64,7 +64,7 @@ it("lee la sesión y permite listar comprobantes", async () => {
   expect(docs.status).toBe(200);
   expect(await docs.json()).toEqual([]);
 });
-it("cierra la sesión", async () => {
+it("signs out", async () => {
   const cookie = await signInSession();
   const out = await dispatch("/api/auth/sign-out", {
     method: "POST",
@@ -77,12 +77,12 @@ it("cierra la sesión", async () => {
   const docs = await dispatch("/documents?month=2026-01", { headers: { Cookie: cookie } });
   expect(docs.status).toBe(401);
 });
-it("sigue devolviendo 401 a una ruta protegida sin credenciales", async () => {
+it("still answers 401 to a protected route without credentials", async () => {
   const res = await dispatch("/documents?month=2026-01");
   expect(res.status).toBe(401);
   expect(await res.json()).toEqual({ error: "Vuelve a ingresar" });
 });
-it("no autentica visitas a / ni rutas inexistentes", async () => {
+it("does not authenticate visits to / or unknown routes", async () => {
   expect((await dispatch("/")).status).toBe(404);
   expect((await dispatch("/wp-login.php")).status).toBe(404);
   expect(await db.select().from(user)).toHaveLength(2);

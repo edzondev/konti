@@ -1,4 +1,4 @@
-# Comprueba cada PR (ADR 0006). El despliegue lo hace Cloudflare Workers Builds desde master.
+# Checks every PR (ADR 0006). Cloudflare Workers Builds deploys from master.
 name: CI
 
 on:

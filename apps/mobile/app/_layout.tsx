@@ -10,7 +10,7 @@ import { authClient } from "../core/auth-client";
 import { useResume } from "../core/documents";
 export { ErrorBoundary } from "expo-router";
 
-/** La ruta es transparente: la hoja la dibuja `Sheet`. */
+/** The route is transparent: `Sheet` draws the sheet. */
 const sheet: NativeStackNavigationOptions = {
   presentation: "transparentModal",
   animation: "none",
@@ -18,22 +18,22 @@ const sheet: NativeStackNavigationOptions = {
 };
 function Routes({ signedIn }: { signedIn: boolean }) {
   useResume();
-  const contentStyle = useResolveClassNames("bg-fondo");
+  const contentStyle = useResolveClassNames("bg-background");
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="perfil" />
-        <Stack.Screen name="camara" options={{ presentation: "fullScreenModal" }} />
-        <Stack.Screen name="comprobante/[id]" options={sheet} />
-        <Stack.Screen name="meses" options={sheet} />
-        <Stack.Screen name="enviar" options={sheet} />
-        <Stack.Screen name="correo" options={sheet} />
-        <Stack.Screen name="aviso" options={sheet} />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="camera" options={{ presentation: "fullScreenModal" }} />
+        <Stack.Screen name="receipt/[id]" options={sheet} />
+        <Stack.Screen name="months" options={sheet} />
+        <Stack.Screen name="send" options={sheet} />
+        <Stack.Screen name="accountant-email" options={sheet} />
+        <Stack.Screen name="notice" options={sheet} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)/sign-in" />
-        <Stack.Screen name="(auth)/noentra" options={sheet} />
+        <Stack.Screen name="(auth)/sign-in-error" options={sheet} />
       </Stack.Protected>
     </Stack>
   );
@@ -45,14 +45,14 @@ export default function RootLayout() {
     InterSemiBold: require("../assets/fonts/Inter_600SemiBold.ttf"),
   });
   const { data, isPending } = authClient.useSession();
-  if ((!loaded && !error) || isPending) return <ActivityIndicator colorClassName="accent-azul" />;
+  if ((!loaded && !error) || isPending) return <ActivityIndicator colorClassName="accent-blue" />;
   return (
     <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
       <Session key={data?.user.id} signedIn={!!data} />
     </SafeAreaListener>
   );
 }
-/** Cada usuario empieza con una caché vacía. */
+/** Every user starts with an empty cache. */
 function Session({ signedIn }: { signedIn: boolean }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
   return (

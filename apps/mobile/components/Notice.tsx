@@ -2,19 +2,19 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { Button } from "./Button";
 import { Card } from "./Card";
-import type { Gesto } from "./gestos";
-import { Mascota } from "./Mascota";
+import type { Pose } from "./poses";
+import { Mascot } from "./Mascot";
 import { T, Title } from "./Text";
 
-/** El gesto, el título y la frase que abren una hoja. */
+/** The pose, title and sentence at the top of a sheet. */
 export function Heading({
-  gesto,
+  pose,
   size = 96,
   title,
   text,
   children,
 }: {
-  gesto: Gesto;
+  pose: Pose;
   size?: number;
   title: string;
   text?: ReactNode;
@@ -22,13 +22,13 @@ export function Heading({
 }) {
   return (
     <View className="items-center gap-1.5 px-2 pt-2.5">
-      <Mascota gesto={gesto} size={size} />
+      <Mascot pose={pose} size={size} />
       <Title accessibilityLiveRegion="polite" className="mt-2.5 text-center">
         {title}
       </Title>
       {children}
       {text && (
-        <T size="parrafo" tint="suave" className="max-w-[330px] text-center">
+        <T size="body" tint="muted" className="max-w-[330px] text-center">
           {text}
         </T>
       )}
@@ -37,14 +37,14 @@ export function Heading({
 }
 
 export type Action = [label: string, onPress: () => void];
-/** La hoja de aviso o error: cambia el gesto, el texto y los botones. */
-export function Aviso({
+/** The notice or error sheet: only the pose, the text and the buttons change. */
+export function Notice({
   main,
   other,
   busy,
   ...heading
 }: {
-  gesto: Gesto;
+  pose: Pose;
   title: string;
   text: string;
   main: Action;
@@ -56,7 +56,7 @@ export function Aviso({
       <Heading size={132} {...heading} />
       <View className="mt-7 flex-row gap-3">
         {other && (
-          <Button tone="claro" className="flex-1" disabled={busy} onPress={other[1]}>
+          <Button tone="light" className="flex-1" disabled={busy} onPress={other[1]}>
             {other[0]}
           </Button>
         )}
@@ -67,24 +67,24 @@ export function Aviso({
     </>
   );
 }
-/** Konti de pie sobre una tarjeta: estados vacíos y errores de una pantalla. */
+/** Konti standing on a card: a screen's empty states and errors. */
 export function Standing({
-  gesto,
+  pose,
   title,
   text,
   children,
 }: {
-  gesto: Gesto;
+  pose: Pose;
   title: string;
   text: string;
   children?: ReactNode;
 }) {
   return (
     <View className="mt-2.5 items-center">
-      <Mascota plain gesto={gesto} size={210} />
+      <Mascot plain pose={pose} size={210} />
       <Card className="gap-2.5 self-stretch px-6 pt-7 pb-6">
         <Title className="text-center">{title}</Title>
-        <T size="parrafo" tint="suave" className="text-center">
+        <T size="body" tint="muted" className="text-center">
           {text}
         </T>
         {children}
@@ -92,11 +92,11 @@ export function Standing({
     </View>
   );
 }
-/** Lo que muestran Hoy y Mes si no se pudo consultar la API. */
+/** What Today and Month show when the API could not be reached. */
 export function LoadError({ retry }: { retry: () => void }) {
   return (
     <Standing
-      gesto="error"
+      pose="error"
       title="No pudimos cargar tus boletas"
       text="Siguen guardadas. Inténtalo otra vez en un momento."
     >

@@ -1,12 +1,12 @@
-# Se lanza a mano: publica los cambios de JavaScript a quienes ya tienen esta versión de la app.
-name: Publicar actualización
+# Run by hand: publishes JavaScript changes to people who already have this app version.
+name: Publish update
 
 on:
   workflow_dispatch: {}
 
 jobs:
   update:
-    name: Publicar en producción
+    name: Publish to production
     type: update
     environment: production
     params:

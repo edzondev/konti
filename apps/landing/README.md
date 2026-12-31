@@ -1,26 +1,10 @@
 # Konti Landing (`@repo/landing`)
 
-Sitio estático de marketing de Konti, construido con [Astro](https://astro.build). Dominio de producción: **https://konti.dev**.
+Konti's static marketing site, built with [Astro](https://astro.build). Production domain: **https://konti.dev**.
 
-## Comandos
+## Commands
 
-Desde la raíz del monorepo:
-
-```bash
-pnpm --filter @repo/landing dev
-pnpm --filter @repo/landing build
-pnpm --filter @repo/landing preview
-```
-
-- `dev` — servidor de desarrollo local
-- `build` — genera el sitio en `apps/landing/dist`
-- `preview` — sirve el build de producción en local
-
-## Página de marketing
-
-La home sigue el diseño de `konti-demo-landing-0595`. Las secciones estáticas son componentes Astro. La única isla de React es el teléfono interactivo (`ProductDemo`), hidratada con `client:visible`. El menú móvil, el acordeón de preguntas y la entrada suave usan un script pequeño, sin React.
-
-Para comprobarlo en local:
+From the monorepo root:
 
 ```bash
 pnpm --filter @repo/landing dev
@@ -28,14 +12,22 @@ pnpm --filter @repo/landing build
 pnpm --filter @repo/landing preview
 ```
 
-En el dev server, revisa la home, `/privacidad/` y `/terminos/`. En la home, cambia las pestañas del teléfono, abre la captura de ejemplo y el menú en un viewport estrecho.
+- `dev`: local development server
+- `build`: generates the site in `apps/landing/dist`
+- `preview`: serves the production build locally
 
-## Despliegue
+## Marketing page
 
-Se publica en Cloudflare Workers como un Worker de solo archivos estáticos (`konti-landing`), sin adaptador de Astro ni código de servidor. `cloudflare.config.ts` define los dominios y `public/_headers`, la caché de los archivos con hash.
+The home page follows the `konti-demo-landing-0595` design. The static sections are Astro components. The only React island is the interactive phone (`ProductDemo`).
+
+On the dev server, check the home page, `/privacidad/` and `/terminos/`. On the home page, switch the phone's tabs, open the sample capture and open the menu on a narrow viewport.
+
+## Deployment
+
+It is published to Cloudflare Workers as a static-assets-only Worker (`konti-landing`), with no Astro adapter or server code. `cloudflare.config.ts` defines the domains and `public/_headers`, the caching of hashed files.
 
 ```bash
 pnpm --filter @repo/landing run deploy
 ```
 
-`konti.dev` y `www.konti.dev` sirven el mismo sitio; la URL canónica es `https://konti.dev`. Si el dominio ya tiene registros DNS hacia otro proveedor, `cf` pide confirmación para reemplazarlos.
+`konti.dev` and `www.konti.dev` serve the same site; the canonical URL is `https://konti.dev`. If the domain already has DNS records pointing to another provider, `cf` asks for confirmation before replacing them.

@@ -35,7 +35,7 @@ app.use("/documents/*", requireSession);
 app.use("/exports", requireSession);
 app.use("/sends", requireSession);
 app.use("/me", requireSession);
-/** Mes del comprobante: por emisión o, si falta la fecha, por captura. Lima está siempre en UTC-5. */
+/** The receipt's month: by issue date or, without one, by capture. Lima is always UTC-5. */
 const monthOf = sql<string>`substr(coalesce(${d.issueDate}, date(${d.createdAt} / 1000, 'unixepoch', '-5 hours')), 1, 7)`;
 async function monthRows(c: Context<App>, month: string) {
   return c.var.db
@@ -44,7 +44,7 @@ async function monthRows(c: Context<App>, month: string) {
     .where(and(eq(d.userId, c.var.uid), eq(monthOf, month)))
     .orderBy(sql`${d.issueDate} desc nulls first`, desc(d.createdAt));
 }
-/** Valida la entrada con un esquema y responde el error con el formato de la API. */
+/** Validates the input against a schema and returns the error in the API's format. */
 const validate = <T extends v.GenericSchema, K extends keyof ValidationTargets>(
   target: K,
   schema: T,
@@ -62,7 +62,7 @@ app.get("/exports", validMonth, async (c) => {
   if (!ready.length) return c.json({ error: "No hay comprobantes listos" }, 409);
   return archive(c.env.FILES, ready, month);
 });
-/** Los meses con comprobantes, del más reciente al más antiguo, y cuántos están listos en cada uno. */
+/** The months with receipts, newest first, and how many are ready in each one. */
 app.get("/documents/months", async (c) => {
   const rows = await c.var.db
     .select({ month: monthOf, row: d })
@@ -74,9 +74,9 @@ app.get("/documents/months", async (c) => {
     months.set(month, (months.get(month) ?? 0) + (isReady(row) ? 1 : 0));
   return c.json([...months].map(([month, ready]) => ({ month, ready })));
 });
-/** Todo lo que falta resolver, de cualquier mes: sin leer, incompleto o repetido. */
+/** Everything left to resolve, from any month: unread, incomplete or duplicated. */
 app.get("/documents/pending", async (c) => {
-  // La regla de "listo" vive en packages/receipt, así que se filtra aquí y no en SQL.
+  // The "ready" rule lives in packages/receipt, so the filter runs here and not in SQL.
   const rows = await c.var.db
     .select()
     .from(d)
@@ -85,13 +85,13 @@ app.get("/documents/pending", async (c) => {
   return c.json(rows.filter((row) => !isReady(row)).map(view));
 });
 
-/** Cada lectura puede costar una llamada a la IA. */
+/** Every read can cost an AI call. */
 const limitReads: MiddlewareHandler<App> = async (c, next) => {
   const { success } = await c.env.UPLOADS.limit({ key: c.var.uid });
   if (!success) return c.json({ error: "Espera un minuto antes de guardar más" }, 429);
   await next();
 };
-/** Un QR de SUNAT que se puede interpretar. */
+/** A SUNAT QR code that can be parsed. */
 const Qr = v.pipe(
   v.string(),
   v.maxLength(500),
@@ -184,7 +184,7 @@ app.post("/documents/:id/retry", limitReads, async (c) => {
   if (row.status === "ready") return c.json({ ...view(row), failure: null });
   const file = await c.env.FILES.get(row.objectKey);
   if (!file) return c.json({ error: "El archivo ya no está disponible" }, 410);
-  // La app puede enviar el QR para completar un comprobante cuya foto no se pudo leer.
+  // The app can send the QR to complete a receipt whose photo could not be read.
   const sent = v.safeParse(v.object({ qr: Qr }), await c.req.json().catch(() => null));
   const qr = sent.success ? sent.output.qr : file.customMetadata?.qr;
   const result = await read(db, c.env, row, await file.arrayBuffer(), qr);
@@ -205,14 +205,14 @@ app.patch(
     const before = receiptOf(row);
     const data = withoutBadIgv({ ...before, ...changes });
     const changed = (k: Field) => k in changes && changes[k] !== before[k];
-    // Solo se valida lo que cambia: se puede completar un dato ahora y otro después.
+    // Only what changes is validated: one field can be completed now and another later.
     const errors = invalid(data).filter(changed);
     if (errors.length) return c.json({ error: "Revisa los campos marcados", fields: errors }, 422);
     let { duplicateOfId } = row;
     if (body.allowDuplicate === true) duplicateOfId = null;
     else if (changed("issuerRuc") || changed("documentNumber"))
       duplicateOfId = await duplicate(db, row, data);
-    // La app 2.0.0 confirma a mano y espera este aviso antes de guardar.
+    // App 2.0.0 confirms by hand and expects this warning before saving.
     if (body.confirmed === true && duplicateOfId)
       return c.json({ error: "Ya lo tenías registrado", duplicateOfId }, 409);
     const [saved] = await db
@@ -222,7 +222,7 @@ app.patch(
         duplicateOfId,
         status: "ready",
         extractionSource: row.extractionSource ?? "manual",
-        // Mide los errores de la IA, así que no cuenta lo leído por QR ni lo escrito a mano.
+        // Measures the AI's errors, so what came from a QR or was typed by hand does not count.
         wasUserCorrected:
           row.wasUserCorrected || (row.extractionSource === "ai" && fields.some(changed)),
         updatedAt: new Date(),
@@ -255,7 +255,7 @@ app.patch("/me", validate("json", Account, "Revisa el correo"), async (c) => {
     .onConflictDoUpdate({ target: profile.userId, set: { accountantEmail } });
   return c.json(await account(c));
 });
-/** Paquetes compartidos con el contador. No prueba que el correo haya salido. */
+/** Packages shared with the accountant. It does not prove that the email was sent. */
 app.get("/sends", validMonth, async (c) =>
   c.json(
     await c.var.db
@@ -280,7 +280,7 @@ app.delete("/me", async (c) => {
   const rows = await db.select({ key: d.objectKey }).from(d).where(eq(d.userId, uid));
   for (let i = 0; i < rows.length; i += 1000)
     await c.env.FILES.delete(rows.slice(i, i + 1000).map((r) => r.key));
-  // El consumo pasa a una fila sin dueño para que borrar cuentas no reinicie el tope global.
+  // Usage moves to a row without an owner, so deleting accounts does not reset the global limit.
   await db.batch([
     db
       .insert(aiUsage)

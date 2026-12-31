@@ -19,7 +19,7 @@ const owner = () =>
     .notNull()
     .references(() => user.id, { onDelete: "cascade" });
 
-/** Lo que el usuario decide sobre su cuenta. Sin fila valen los valores por defecto. */
+/** What the user decides about their account. Without a row, the defaults apply. */
 export const profile = sqliteTable("profile", {
   userId: text("user_id")
     .primaryKey()
@@ -28,23 +28,23 @@ export const profile = sqliteTable("profile", {
   plan: text("plan").$type<"free" | "paid">().default("free").notNull(),
 });
 
-/** Un comprobante capturado por el usuario. El original vive en R2. Lo calculable no se guarda. */
+/** A receipt captured by the user. The original lives in R2. Nothing computable is stored. */
 export const documents = sqliteTable(
   "documents",
   {
     id: id(),
     userId: owner(),
-    // Se crea en "failed" y pasa a "ready" cuando termina la lectura. "pending" es de la versión
-    // anterior y se lee como "failed"; cambiar aquí su valor por defecto recrearía la tabla.
+    // Created as "failed" and moved to "ready" once read. "pending" comes from the previous version
+    // and is treated as "failed"; changing the default here would recreate the table.
     status: text("status").$type<"pending" | "ready" | "failed">().default("pending").notNull(),
 
-    // Archivo en R2
+    // File in R2
     objectKey: text("object_key").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
     sha256: text("sha256").notNull(),
 
-    // Datos leídos o corregidos por el usuario
+    // Data that was read or corrected by the user
     documentType: text("document_type")
       .$type<"boleta" | "factura" | "unknown">()
       .default("unknown")
@@ -52,8 +52,8 @@ export const documents = sqliteTable(
     documentNumber: text("document_number"),
     issuerName: text("issuer_name"),
     issuerRuc: text("issuer_ruc"),
-    buyerDoc: text("buyer_doc"), // DNI o RUC del cliente
-    issueDate: text("issue_date"), // AAAA-MM-DD
+    buyerDoc: text("buyer_doc"), // The buyer's DNI or RUC
+    issueDate: text("issue_date"), // YYYY-MM-DD
     currency: text("currency").$type<"PEN" | "USD">(),
     totalCents: integer("total_cents"),
     igvCents: integer("igv_cents"),
@@ -67,8 +67,8 @@ export const documents = sqliteTable(
     createdAt: instant("created_at").$defaultFn(now).notNull(),
     updatedAt: instant("updated_at").$defaultFn(now).notNull(),
 
-    // Columnas de la versión anterior. Se siguen escribiendo para poder volver a ella y se borran
-    // en la siguiente publicación (ADR 0007).
+    // Columns of the previous version. Still written so that we can roll back, and dropped
+    // in the next release (ADR 0007).
     source: text("source").notNull(),
     issuerTaxId: text("issuer_tax_id"),
     clientTaxId: text("client_tax_id"),
@@ -81,14 +81,14 @@ export const documents = sqliteTable(
     index("documents_user_date_idx").on(table.userId, table.issueDate),
     uniqueIndex("documents_user_sha256_uidx").on(table.userId, table.sha256),
     index("documents_user_number_idx").on(table.userId, table.issuerRuc, table.documentNumber),
-    // Evita recorrer la tabla entera al borrar un comprobante que tiene copias.
+    // Avoids a full table scan when deleting a receipt that has copies.
     index("documents_duplicate_of_idx").on(table.duplicateOfId),
   ],
 );
 
-/** Consumo de cuentas borradas: cuenta para el tope global, sin identificar a nadie. */
-export const ANONYMOUS = "anonimo";
-/** Lecturas con IA por usuario y mes (America/Lima). Sin clave foránea por ANONYMOUS. */
+/** Usage of deleted accounts: it counts toward the global limit without identifying anyone. */
+export const ANONYMOUS = "anonymous";
+/** AI reads per user and month (America/Lima). No foreign key because of ANONYMOUS. */
 export const aiUsage = sqliteTable(
   "ai_usage",
   {
@@ -99,7 +99,7 @@ export const aiUsage = sqliteTable(
   (table) => [primaryKey({ columns: [table.userId, table.month] })],
 );
 
-/** Una fila por cada paquete compartido con el contador. */
+/** One row for every package shared with the accountant. */
 export const monthlySends = sqliteTable("monthly_sends", {
   id: id(),
   userId: owner(),
@@ -107,7 +107,7 @@ export const monthlySends = sqliteTable("monthly_sends", {
   sentAt: instant("sent_at").$defaultFn(now).notNull(),
 });
 
-/** Contador anterior. Su consumo pasó a ai_usage y se borra en la siguiente publicación. */
+/** Previous counter. Its usage moved to ai_usage and it is dropped in the next release. */
 export const ocrUsage = sqliteTable("ocr_usage", {
   month: text("month").primaryKey(),
   pages: integer("pages").notNull(),

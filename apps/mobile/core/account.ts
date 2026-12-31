@@ -10,7 +10,7 @@ const saveEmail = (accountantEmail: string | null) =>
 
 export const useUser = () => authClient.useSession().data?.user;
 
-/** La 2.0.0 guardaba el correo del contador en el teléfono: se sube una sola vez. */
+/** 2.0.0 kept the accountant's email on the phone: it is uploaded only once. */
 async function loadAccount(userId: string) {
   const account = await api<Account>("/me");
   const key = "konti.profile." + userId;

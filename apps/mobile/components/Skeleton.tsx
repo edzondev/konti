@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { Card } from "./Card";
 
 const Bone = ({ className }: { className: string }) => (
-  <View className={`rounded-full bg-hueco ${className}`} />
+  <View className={`rounded-full bg-well ${className}`} />
 );
 export function Skeleton() {
   return (
@@ -19,7 +19,7 @@ export function Skeleton() {
       <Card className="px-4.5">
         {[0, 1, 2].map((i) => (
           <View key={i} className="h-19 flex-row items-center gap-3.5">
-            <View className="size-[46px] rounded-2xl bg-hueco" />
+            <View className="size-[46px] rounded-2xl bg-well" />
             <View className="flex-1 gap-2.5">
               <Bone className="h-3.5 w-3/5" />
               <Bone className="h-3 w-4/5" />

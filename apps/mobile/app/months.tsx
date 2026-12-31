@@ -8,7 +8,7 @@ import { SectionTitle, T, Title } from "../components/Text";
 import { useMonths } from "../core/documents";
 import { capital, count, monthOnly } from "../format";
 
-/** `ready` falta solo en el mes en curso, si todavía no tiene nada. */
+/** `ready` is missing only for the current month, when it has nothing yet. */
 type Item = { month: string; ready?: number };
 
 function Month({ month, ready, first, chosen }: Item & { first: boolean; chosen: boolean }) {
@@ -16,14 +16,14 @@ function Month({ month, ready, first, chosen }: Item & { first: boolean; chosen:
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: chosen }}
-      onPress={() => router.dismissTo({ pathname: "/mes", params: { month } })}
-      className={`mx-5 min-h-15 flex-row items-center gap-2 border-linea active:opacity-60 ${first ? "" : "border-t"}`}
+      onPress={() => router.dismissTo({ pathname: "/month", params: { month } })}
+      className={`mx-5 min-h-15 flex-row items-center gap-2 border-line active:opacity-60 ${first ? "" : "border-t"}`}
     >
-      <T weight="fuerte" tint={chosen ? "azul" : "texto"}>
+      <T weight="strong" tint={chosen ? "blue" : "ink"}>
         {capital(monthOnly(month))}
       </T>
-      {chosen && <Icon name="elegido" tint="azul" size={20} />}
-      <T tint="suave" className="flex-1 text-right">
+      {chosen && <Icon name="check" tint="blue" size={20} />}
+      <T tint="muted" className="flex-1 text-right">
         {ready
           ? count(ready, "comprobante", "comprobantes")
           : ready === 0
@@ -33,7 +33,7 @@ function Month({ month, ready, first, chosen }: Item & { first: boolean; chosen:
     </Pressable>
   );
 }
-export default function Meses() {
+export default function Months() {
   const { month: chosen } = useLocalSearchParams<{ month: string }>();
   const { data = [] } = useMonths();
   const current = monthInLima();

@@ -37,19 +37,19 @@ beforeEach(async () => {
   as("ana");
 });
 
-it("rechaza el acceso anónimo", async () => {
+it("rejects anonymous access", async () => {
   expect((await dispatch("/documents?month=2026-01")).status).toBe(401);
   expect(session).not.toHaveBeenCalled();
   expect(await (await dispatch("/documents?month=2026-01")).json()).toEqual({
     error: "Vuelve a ingresar",
   });
 });
-it("rechaza una cookie de sesión inválida", async () => {
+it("rejects an invalid session cookie", async () => {
   session.mockResolvedValue(null);
   expect((await request("/documents?month=2026-01")).status).toBe(401);
   expect(session).toHaveBeenCalled();
 });
-it("acepta la cookie segura y Authorization como credenciales", async () => {
+it("accepts the secure cookie and Authorization as credentials", async () => {
   expect(
     (
       await dispatch("/documents?month=2026-01", {
@@ -66,18 +66,18 @@ it("acepta la cookie segura y Authorization como credenciales", async () => {
   expect(session).toHaveBeenCalled();
 });
 it.each(["/", "/wp-login.php", "/favicon.ico", "/api/auth"])(
-  "responde 404 a %s sin autenticar",
+  "answers 404 to %s without authenticating",
   async (path) => {
     const res = await dispatch(path);
     expect(res.status).toBe(404);
     expect(session).not.toHaveBeenCalled();
   },
 );
-it.each(["", "?month=2026-13", "?month=enero"])("rechaza el mes %s", async (query) => {
+it.each(["", "?month=2026-13", "?month=enero"])("rejects the month %s", async (query) => {
   expect((await request("/documents" + query)).status).toBe(400);
   expect((await request("/exports" + query)).status).toBe(400);
 });
-it("agrupa por emisión y, si falta la fecha, por el día de captura en Lima", async () => {
+it("groups by issue date and, without one, by the capture day in Lima", async () => {
   const issued = await addDocument();
   const captured = await addDocument({
     issueDate: null,
@@ -90,7 +90,7 @@ it("agrupa por emisión y, si falta la fecha, por el día de captura en Lima", a
   expect(rows.map((r) => r.id).sort()).toEqual([issued.id, captured.id].sort());
   expect(JSON.stringify(rows)).not.toContain(issued.objectKey);
 });
-it("muestra primero los que no tienen fecha y luego los más recientes", async () => {
+it("lists the undated ones first and then the most recent", async () => {
   const at = { createdAt: new Date("2026-01-10T12:00:00Z") };
   const first = await addDocument({ ...at, issueDate: "2026-01-02" });
   const undated = await addDocument({ ...at, issueDate: null });
@@ -99,7 +99,7 @@ it("muestra primero los que no tienen fecha y luego los más recientes", async (
   const rows = (await res.json()) as { id: string }[];
   expect(rows.map((r) => r.id)).toEqual([undated.id, last.id, first.id]);
 });
-it("lista solo los meses con comprobantes y cuenta los listos", async () => {
+it("lists only the months with receipts and counts the ready ones", async () => {
   await addDocument({ issueDate: "2025-01-15" });
   await addDocument({ issueDate: "2026-12-20" });
   await addDocument({ issueDate: "2026-12-21", totalCents: null });
@@ -111,13 +111,13 @@ it("lista solo los meses con comprobantes y cuenta los listos", async () => {
     { month: "2025-01", ready: 1 },
   ]);
 });
-it("al borrar el original, la copia queda sin aviso de duplicado", async () => {
+it("clears the duplicate warning of the copy when the original is deleted", async () => {
   const original = await addDocument();
   const copy = await addDocument({ duplicateOfId: original.id });
   expect((await request("/documents/" + original.id, "DELETE")).status).toBe(204);
   expect(await find(copy.id)).toMatchObject({ duplicateOfId: null });
 });
-it("oculta los comprobantes de otra persona", async () => {
+it("hides the receipts of another person", async () => {
   const { id } = await addDocument({ status: "failed" });
   as("beto");
   const statuses = await Promise.all([
@@ -130,12 +130,12 @@ it("oculta los comprobantes de otra persona", async () => {
   expect(statuses.map((r) => r.status)).toEqual([404, 404, 404, 404, 404]);
   expect(await find(id)).toMatchObject({ issuerName: "Comercio" });
 });
-it("responde 404 a un identificador mal formado", async () => {
+it("answers 404 to a malformed identifier", async () => {
   expect((await request("/documents/foo")).status).toBe(404);
   expect((await patch("foo", {})).status).toBe(404);
 });
 
-it("con QR devuelve el comprobante leído sin usar la IA", async () => {
+it("returns the receipt read from its QR without using the AI", async () => {
   await addDocument({ userId: "beto", issuerName: "Ajeno" });
   const first = await upload("a", "image/jpeg", QR);
   expect(first.status).toBe(201);
@@ -154,32 +154,32 @@ it("con QR devuelve el comprobante leído sin usar la IA", async () => {
   expect(await second.json()).toMatchObject({ issuerName: "Bodega Lima" });
   expect(run).not.toHaveBeenCalled();
 });
-it("al reintentar un comprobante con QR tampoco usa la IA", async () => {
+it("does not use the AI either when retrying a receipt with a QR", async () => {
   const { id } = await addDocument({ status: "failed", documentNumber: null, qr: QR });
   const res = await request(`/documents/${id}/retry`, "POST");
   expect(await res.json()).toMatchObject({ status: "ready", documentNumber: "B003-32" });
   expect(run).not.toHaveBeenCalled();
 });
-it("completa un comprobante sin leer con el QR que envía la app", async () => {
+it("completes an unread receipt with the QR sent by the app", async () => {
   const { id } = await addDocument({ status: "failed", documentNumber: null });
   const res = await request(`/documents/${id}/retry`, "POST", JSON.stringify({ qr: QR }));
   expect(await res.json()).toMatchObject({ status: "ready", documentNumber: "B003-32" });
   expect(run).not.toHaveBeenCalled();
 });
-it("descarta la copia si ya existe el mismo archivo", async () => {
+it("discards the copy if the same file already exists", async () => {
   const { id } = (await (await upload("uno", "image/jpeg", QR)).json()) as { id: string };
   const res = await upload("uno", "image/jpeg", QR);
   expect(res.status).toBe(409);
   expect(await res.json()).toMatchObject({ existing: { id } });
   expect(files.size).toBe(1);
 });
-it("rechaza formatos no admitidos y subidas por encima del límite", async () => {
+it("rejects unsupported formats and uploads above the rate limit", async () => {
   expect((await upload("<html>", "text/html")).status).toBe(400);
   limit.mockResolvedValue({ success: false });
   expect((await upload("dos")).status).toBe(429);
   expect(files.size).toBe(0);
 });
-it("lista los pendientes de cualquier mes con lo que les falta", async () => {
+it("lists the pending ones from any month with what they are missing", async () => {
   await addDocument();
   await addDocument({ userId: "beto", status: "failed" });
   const original = await addDocument();
@@ -191,12 +191,12 @@ it("lista los pendientes de cualquier mes con lo que les falta", async () => {
   expect(rows.map((r) => r.id)).toEqual([incomplete.id, failed.id, copy.id]);
   expect(rows[0]).toMatchObject({ missing: ["totalCents"], ready: false });
 });
-it("trata como fallido un comprobante que quedó en la cola anterior", async () => {
+it("treats a receipt left in the old queue as failed", async () => {
   const { id } = await addDocument({ status: "pending" });
   expect(await (await request("/documents/" + id)).json()).toMatchObject({ status: "failed" });
 });
 
-it("completa un dato ahora y otro después", async () => {
+it("completes one field now and another later", async () => {
   const { id } = await addDocument({ issuerRuc: null, totalCents: null });
   const first = await patch(id, { totalCents: 1050 });
   expect(await first.json()).toMatchObject({
@@ -207,7 +207,7 @@ it("completa un dato ahora y otro después", async () => {
   const second = await patch(id, { issuerRuc: "20100070970" });
   expect(await second.json()).toMatchObject({ totalCents: 1050, missing: [], ready: true });
 });
-it("rechaza un cambio inválido sin tocar lo guardado", async () => {
+it("rejects an invalid change without touching what is saved", async () => {
   const { id } = await addDocument({ documentNumber: null });
   const res = await patch(id, { issuerRuc: "20100070971", totalCents: 100 });
   expect(res.status).toBe(422);
@@ -222,7 +222,7 @@ it("rechaza un cambio inválido sin tocar lo guardado", async () => {
   ])
     expect((await patch(id, body)).status).toBe(400);
 });
-it("al llenar a mano una lectura fallida queda listo", async () => {
+it("is ready after filling in a failed read by hand", async () => {
   const { id } = await addDocument({
     status: "failed",
     extractionSource: null,
@@ -248,7 +248,7 @@ it("al llenar a mano una lectura fallida queda listo", async () => {
   });
   expect(await find(id)).toMatchObject({ wasUserCorrected: false });
 });
-it("solo marca corregido lo que cambia respecto de la IA", async () => {
+it("marks as corrected only what differs from the AI", async () => {
   const { id } = await addDocument({ extractionSource: "ai" });
   await patch(id, { totalCents: 4500 });
   expect(await find(id)).toMatchObject({ wasUserCorrected: false });
@@ -258,7 +258,7 @@ it("solo marca corregido lo que cambia respecto de la IA", async () => {
   await patch(qr.id, { issuerName: "Otro" });
   expect(await find(qr.id)).toMatchObject({ wasUserCorrected: false });
 });
-it("vacía el IGV que supera el total en la boleta y lo pide en la factura", async () => {
+it("clears an IGV above the total on a boleta and asks for it on a factura", async () => {
   const boleta = await addDocument({ igvCents: 700 });
   expect(await (await patch(boleta.id, { totalCents: 600 })).json()).toMatchObject({
     igvCents: null,
@@ -274,7 +274,7 @@ it("vacía el IGV que supera el total en la boleta y lo pide en la factura", asy
     missing: ["igvCents"],
   });
 });
-it("busca duplicados al llenar o cambiar el RUC o el número, y no al corregir otro dato", async () => {
+it("looks for duplicates when the RUC or number is filled in or changed, not for other fields", async () => {
   const original = await addDocument({ documentNumber: "B001-0900" });
   const other = await addDocument({ documentNumber: null });
   const res = await patch(other.id, { documentNumber: "b001-900" });
@@ -283,7 +283,7 @@ it("busca duplicados al llenar o cambiar el RUC o el número, y no al corregir o
   expect(await accepted.json()).toMatchObject({ duplicateOfId: null, ready: true });
   expect(await (await patch(other.id, { totalCents: 100 })).json()).toMatchObject({ ready: true });
 });
-it("no marca al original como copia de su copia", async () => {
+it("does not mark the original as a copy of its copy", async () => {
   const original = await addDocument({ documentNumber: "B001-8" });
   await addDocument({ documentNumber: "B001-8", duplicateOfId: original.id });
   const res = await patch(original.id, { documentNumber: "B001-08" });
@@ -291,13 +291,13 @@ it("no marca al original como copia de su copia", async () => {
 });
 
 describe("app 2.0.0", () => {
-  /** Como su pantalla de revisión: devuelve el comprobante completo con lo que cambió. */
+  /** Like its review screen: sends back the whole receipt with what changed. */
   async function save(id: string, change: object) {
     const row = (await (await request("/documents/" + id)).json()) as Record<string, unknown>;
-    // La 2.0.0 no conoce los campos nuevos, pero los reenvía tal como llegaron.
+    // 2.0.0 does not know the new fields, but it sends them back just as they came.
     return patch(id, { ...row, confirmed: true, allowDuplicate: false, ...change });
   }
-  it("recibe montos como texto y confirmed calculado", async () => {
+  it("gets amounts as text and a computed confirmed", async () => {
     const { id } = await addDocument({ buyerDoc: "12345678", totalCents: 123407 });
     expect(await (await request("/documents/" + id)).json()).toMatchObject({
       status: "ready",
@@ -309,7 +309,7 @@ describe("app 2.0.0", () => {
       igvAmount: "0.00",
     });
   });
-  it("guarda su corrección sin borrar el DNI que no conoce", async () => {
+  it("saves its correction without deleting the DNI it does not know about", async () => {
     const { id } = await addDocument({ buyerDoc: "12345678", currency: "USD" });
     expect((await save(id, { totalAmount: "10.5", clientTaxId: null })).status).toBe(200);
     expect(await find(id)).toMatchObject({
@@ -319,7 +319,7 @@ describe("app 2.0.0", () => {
       currency: "USD",
     });
   });
-  it("avisa del duplicado antes de guardar y lo acepta", async () => {
+  it("warns about the duplicate before saving and accepts it", async () => {
     await addDocument({ documentNumber: "B001-900" });
     const { id } = await addDocument({ documentNumber: "B001-1" });
     expect((await save(id, { documentNumber: "B001-900" })).status).toBe(409);
@@ -329,11 +329,11 @@ describe("app 2.0.0", () => {
   });
 });
 
-it("evita generar un paquete vacío", async () => {
+it("does not build an empty package", async () => {
   await addDocument({ status: "failed" });
   expect((await request("/exports?month=2026-01")).status).toBe(409);
 });
-it("entrega un ZIP con el Excel y los originales listos", async () => {
+it("delivers a ZIP with the Excel file and the ready originals", async () => {
   const row = await addDocument({ issuerName: null });
   await addDocument({ issuerName: "Ignorar", totalCents: null });
   const res = await request("/exports?month=2026-01");
@@ -345,7 +345,7 @@ it("entrega un ZIP con el Excel y los originales listos", async () => {
   const name = `2026-01-01_20100070970_${row.documentNumber}_${row.id}.jpg`;
   expect(strFromU8(zip[name]!)).toBe(row.objectKey);
 });
-it("si falta un original, el ZIP sigue siendo legible y lo indica", async () => {
+it("keeps the ZIP readable and reports it when an original is missing", async () => {
   const lost = await addDocument();
   await addDocument();
   files.delete(lost.objectKey);
@@ -354,7 +354,7 @@ it("si falta un original, el ZIP sigue siendo legible y lo indica", async () => 
   expect(Object.keys(zip)).toHaveLength(3);
   expect(strFromU8(zip["ORIGINALES-AUSENTES.txt"]!)).toContain(lost.id);
 });
-it("guarda el correo del contador por usuario", async () => {
+it("saves the accountant's email per user", async () => {
   expect(await (await request("/me")).json()).toEqual({ accountantEmail: null, plan: "free" });
   const save = (accountantEmail: unknown) =>
     request("/me", "PATCH", JSON.stringify({ accountantEmail }));
@@ -367,7 +367,7 @@ it("guarda el correo del contador por usuario", async () => {
   as("beto");
   expect(await (await request("/me")).json()).toMatchObject({ accountantEmail: null });
 });
-it("registra cada envío del mes", async () => {
+it("records every send of the month", async () => {
   const send = (month: string) => request("/sends", "POST", JSON.stringify({ month }));
   expect((await send("2026-13")).status).toBe(400);
   expect((await send("2026-01")).status).toBe(201);
@@ -376,13 +376,13 @@ it("registra cada envío del mes", async () => {
   as("beto");
   expect(await (await request("/sends?month=2026-01")).json()).toEqual([]);
 });
-it("elimina la cuenta con sus archivos sin tocar los de otros", async () => {
+it("deletes the account and its files without touching anyone else's", async () => {
   await addDocument();
   const other = await addDocument({ userId: "beto" });
   await db.insert(profile).values({ userId: "ana", accountantEmail: "conta@x.pe" });
   await db.insert(monthlySends).values({ userId: "ana", month: "2026-01" });
   await db.insert(aiUsage).values([
-    { userId: "anonimo", month: "2026-01", reads: 3 },
+    { userId: "anonymous", month: "2026-01", reads: 3 },
     { userId: "ana", month: "2026-01", reads: 2 },
     { userId: "ana", month: "2026-02", reads: 1 },
     { userId: "beto", month: "2026-01", reads: 7 },
@@ -393,10 +393,10 @@ it("elimina la cuenta con sus archivos sin tocar los de otros", async () => {
   expect(await db.select().from(documents)).toHaveLength(1);
   expect(await db.select().from(profile)).toEqual([]);
   expect(await db.select().from(monthlySends)).toEqual([]);
-  // Su consumo sigue contando para el tope global, sin su identificador.
+  // Their usage still counts toward the global limit, without their identifier.
   expect(await db.select().from(aiUsage).orderBy(aiUsage.userId, aiUsage.month)).toEqual([
-    { userId: "anonimo", month: "2026-01", reads: 5 },
-    { userId: "anonimo", month: "2026-02", reads: 1 },
+    { userId: "anonymous", month: "2026-01", reads: 5 },
+    { userId: "anonymous", month: "2026-02", reads: 1 },
     { userId: "beto", month: "2026-01", reads: 7 },
   ]);
 });

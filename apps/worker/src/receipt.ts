@@ -4,7 +4,7 @@ import type { documents as d } from "./schema";
 
 export type Row = typeof d.$inferSelect;
 
-/** Un texto o número suelto, recortado. Lo que falte o tenga otro tipo queda vacío. */
+/** A loose text or number, trimmed. Anything missing or of another type becomes empty. */
 const Text = v.fallback(
   v.pipe(
     v.union([v.string(), v.number()]),
@@ -12,7 +12,7 @@ const Text = v.fallback(
   ),
   "",
 );
-/** Textos sueltos de la IA o de la app 2.0.0 → comprobante. Lo que no se entiende queda en null. */
+/** Loose texts from the AI or app 2.0.0 → receipt. Whatever cannot be understood becomes null. */
 const LooseReceipt = v.pipe(
   v.object({
     issuerName: Text,
@@ -28,7 +28,7 @@ const LooseReceipt = v.pipe(
   v.transform((raw): Receipt => ({
     issuerName: raw.issuerName || null,
     issuerRuc: raw.issuerTaxId || null,
-    // El OCR suele copiar el título completo: "BOLETA DE VENTA ELECTRÓNICA".
+    // OCR tends to copy the whole title: "BOLETA DE VENTA ELECTRÓNICA".
     documentType:
       (["boleta", "factura"] as const).find((type) =>
         raw.documentType.toLowerCase().startsWith(type),
@@ -51,7 +51,7 @@ const text = v.nullable(
   ),
 );
 const cents = v.nullable(v.pipe(v.number(), v.safeInteger(), v.minValue(0)));
-/** Los campos que envía la app al corregir. Aquí solo se revisa el tipo; el valor, en `invalid`. */
+/** The fields the app sends when correcting. Only types are checked here; values, in `invalid`. */
 export const Changes = v.partial(
   v.object({
     issuerName: text,
@@ -68,7 +68,7 @@ export const Changes = v.partial(
     igvCents: cents,
   }),
 );
-/** En una boleta el IGV es opcional: si supera el total, se vacía. En una factura se corrige. */
+/** On a boleta the IGV is optional: above the total, it is cleared. On a factura it is corrected. */
 export function withoutBadIgv(r: Receipt): Receipt {
   const bad = r.igvCents !== null && r.totalCents !== null && r.igvCents > r.totalCents;
   return bad && r.documentType === "boleta" ? { ...r, igvCents: null } : r;
@@ -88,7 +88,7 @@ export function receiptOf(row: Row): Receipt {
     igvCents,
   };
 }
-/** Listo = leído, completo y sin duplicado por resolver. Se calcula siempre, nunca se guarda. */
+/** Ready = read, complete and with no duplicate to resolve. Always computed, never stored. */
 export function isReady(row: Row) {
   return row.status === "ready" && !row.duplicateOfId && !missing(receiptOf(row)).length;
 }
@@ -108,10 +108,10 @@ export function view(row: Row): DocumentRow & ReturnType<typeof legacyView> {
   };
 }
 
-// --- App 2.0.0: montos como texto, otros nombres y `confirmed`. Se borra cuando nadie la use. ---
+// --- App 2.0.0: amounts as text, other names and `confirmed`. Remove once nobody uses it. ---
 
 const amount = (cents: number | null) => (cents === null ? null : (cents / 100).toFixed(2));
-/** Un DNI en clientTaxId le impediría confirmar, así que solo se le envía un RUC. */
+/** A DNI in clientTaxId would prevent it from confirming, so it only gets a RUC. */
 const legacyClient = (buyerDoc: string | null) => (buyerDoc && !dni(buyerDoc) ? buyerDoc : null);
 function legacyView(row: Row, r: Receipt) {
   return { ...legacyFields(r), confirmed: isReady(row) };
@@ -125,15 +125,15 @@ function legacyFields(r: Receipt) {
     igvAmount: amount(r.igvCents),
   };
 }
-/** Las columnas anteriores se escriben a la vez que las nuevas hasta la siguiente publicación. */
+/** The old columns are written along with the new ones until the next release. */
 export function columns(r: Receipt) {
   return { ...r, ...legacyFields(r) };
 }
-/** Traduce una corrección de la 2.0.0, que siempre envía el comprobante completo. */
+/** Translates a correction from 2.0.0, which always sends the whole receipt. */
 export function fromLegacy(body: Record<string, unknown>, row: Row): Record<string, unknown> {
   if (!("issuerTaxId" in body)) return body;
   const receipt = fromText(body);
-  // No conoce el DNI: si devuelve el campo vacío, no lo está borrando.
+  // It does not know about the DNI: sending the field empty does not mean deleting it.
   if (!receipt.buyerDoc && row.buyerDoc && dni(row.buyerDoc)) receipt.buyerDoc = row.buyerDoc;
   return { ...receipt };
 }

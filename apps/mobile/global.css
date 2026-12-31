@@ -6,40 +6,40 @@
   --font-sans-medium: "InterMedium";
   --font-sans-semibold: "InterSemiBold";
 
-  /* Los colores del rediseño. */
-  --color-fondo: #eef1f8;
-  --color-tarjeta: #ffffff;
-  --color-azul: #2f5be0;
-  --color-noche: #121a33;
-  --color-listo: #ddf1e4;
-  --color-aviso: #fff0cb;
-  /* Texto y tonos de apoyo. */
-  --color-texto: #10162b;
-  --color-suave: #5b6277;
-  --color-gris: #7a8195;
-  --color-pista: #6f768b;
-  --color-texto-aviso: #7a4e00;
-  --color-azul-claro: #e4eafb;
-  --color-cielo: #dce5fc;
-  --color-cielo-fuerte: #c6d5fb;
-  --color-neutro: #f3f5fa;
-  --color-linea: #ebedf4;
-  --color-hueco: #e3e8f3;
-  --color-apagado: #d5dbea;
-  --color-campo-activo: #f1f5fe;
-  --color-campo-aviso: #fff6e0;
-  --color-camara: #0b0f1c;
-  --color-sobre-camara: #c3cae0;
+  /* The colors of the redesign. */
+  --color-background: #eef1f8;
+  --color-card: #ffffff;
+  --color-blue: #2f5be0;
+  --color-night: #121a33;
+  --color-success: #ddf1e4;
+  --color-warning: #fff0cb;
+  /* Text and supporting tones. */
+  --color-ink: #10162b;
+  --color-muted: #5b6277;
+  --color-gray: #7a8195;
+  --color-hint: #6f768b;
+  --color-warning-ink: #7a4e00;
+  --color-blue-light: #e4eafb;
+  --color-sky: #dce5fc;
+  --color-sky-strong: #c6d5fb;
+  --color-neutral: #f3f5fa;
+  --color-line: #ebedf4;
+  --color-well: #e3e8f3;
+  --color-disabled: #d5dbea;
+  --color-field-active: #f1f5fe;
+  --color-field-warning: #fff6e0;
+  --color-camera: #0b0f1c;
+  --color-on-camera: #c3cae0;
 
-  --text-portada: 36px;
-  --text-portada--line-height: 42px;
-  --text-portada--letter-spacing: -0.9px;
-  --text-mes: 58px;
-  --text-mes--line-height: 67px;
-  --text-mes--letter-spacing: -2.6px;
-  --text-monto: 52px;
-  --text-monto--line-height: 60px;
-  --text-monto--letter-spacing: -2.3px;
+  --text-hero: 36px;
+  --text-hero--line-height: 42px;
+  --text-hero--letter-spacing: -0.9px;
+  --text-month: 58px;
+  --text-month--line-height: 67px;
+  --text-month--letter-spacing: -2.6px;
+  --text-amount: 52px;
+  --text-amount--line-height: 60px;
+  --text-amount--letter-spacing: -2.3px;
   --text-h1: 32px;
   --text-h1--line-height: 38px;
   --text-h1--letter-spacing: -0.9px;
@@ -52,15 +52,15 @@
   --text-base: 17px;
   --text-base--line-height: 23px;
   --text-base--letter-spacing: -0.2px;
-  --text-parrafo: 17px;
-  --text-parrafo--line-height: 25px;
-  --text-parrafo--letter-spacing: -0.2px;
+  --text-body: 17px;
+  --text-body--line-height: 25px;
+  --text-body--letter-spacing: -0.2px;
   --text-sub: 15px;
   --text-sub--line-height: 20px;
   --text-sub--letter-spacing: -0.2px;
-  --text-nota: 14px;
-  --text-nota--line-height: 20px;
-  --text-nota--letter-spacing: -0.2px;
+  --text-note: 14px;
+  --text-note--line-height: 20px;
+  --text-note--letter-spacing: -0.2px;
   --text-mini: 13px;
   --text-mini--line-height: 16px;
   --text-mini--letter-spacing: -0.2px;
@@ -68,13 +68,13 @@
   --radius-card: 28px;
 }
 
-@utility sombra-barra {
+@utility bar-shadow {
   box-shadow: 0 10px 28px rgba(16, 22, 43, 0.1);
 }
-@utility sombra-camara {
+@utility camera-shadow {
   box-shadow: 0 10px 24px rgba(47, 91, 224, 0.32);
 }
-/* El contenido se desvanece al pasar por debajo de la barra. */
-@utility desvanece {
+/* The content fades out as it goes under the bar. */
+@utility bar-fade {
   background-image: linear-gradient(#eef1f800, #eef1f8 62%);
 }

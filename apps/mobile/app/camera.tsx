@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Linking, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { withUniwind } from "uniwind";
-import { Aviso } from "../components/Aviso";
+import { Notice } from "../components/Notice";
 import { RoundButton } from "../components/Button";
 import { Icon } from "../components/Icon";
-import { Mascota } from "../components/Mascota";
+import { Mascot } from "../components/Mascot";
 import { T } from "../components/Text";
 import { useCapture, useRetry } from "../core/documents";
 import { openReceipt } from "../core/open-receipt";
@@ -19,14 +19,14 @@ import type { Reading as Saved } from "../api";
 const Camera = withUniwind(CameraView);
 
 const openNew = ({ id, failure }: Saved) =>
-  openReceipt({ id, nueva: "1", failure: failure ?? undefined });
+  openReceipt({ id, justTaken: "1", failure: failure ?? undefined });
 function showResult(sent: Sent) {
   if (sent.kind === "saved") return openNew(sent.row);
   const params =
     sent.kind === "repeated"
-      ? { tipo: "repetida", id: sent.row.id }
-      : { tipo: sent.kind === "rejected" ? "rechazada" : sent.status ? "sinrespuesta" : "sinred" };
-  router.push({ pathname: "/aviso", params });
+      ? { kind: "repeated", id: sent.row.id }
+      : { kind: sent.kind === "rejected" ? "rejected" : sent.status ? "noResponse" : "offline" };
+  router.push({ pathname: "/notice", params });
 }
 
 function Reading() {
@@ -37,12 +37,12 @@ function Reading() {
   }, []);
   return (
     <View accessibilityLiveRegion="polite" className="min-h-[114px] flex-row items-center gap-4.5">
-      <Mascota gesto="leer" size={88} />
+      <Mascot pose="reading" size={88} />
       <View className="flex-1 gap-0.5">
-        <T weight="fuerte" size="h3" tint="claro">
+        <T weight="strong" size="h3" tint="light">
           {slow ? "Sigue leyendo tu boleta" : "Leyendo tu comprobante"}
         </T>
-        <T tint="camara">
+        <T tint="camera">
           {slow
             ? "Está tardando más de lo normal. Tu foto ya está guardada."
             : "Tarda unos segundos"}
@@ -53,9 +53,9 @@ function Reading() {
 }
 function NoPermission({ ask }: { ask: () => void }) {
   return (
-    <View className="mt-auto rounded-t-[34px] bg-fondo px-4.5 pt-4.5 pb-safe-offset-[18px]">
-      <Aviso
-        gesto="tapado"
+    <View className="mt-auto rounded-t-[34px] bg-background px-4.5 pt-4.5 pb-safe-offset-[18px]">
+      <Notice
+        pose="covered"
         title="Konti no puede ver"
         text="Necesita permiso para usar la cámara. Solo la abre cuando tomas una foto."
         main={["Dar permiso", ask]}
@@ -64,7 +64,7 @@ function NoPermission({ ask }: { ask: () => void }) {
     </View>
   );
 }
-/** Esquinas que indican dónde va el código QR. */
+/** Corners that show where the QR code goes. */
 function QrFrame() {
   return (
     <View pointerEvents="none" className="absolute inset-0 items-center justify-center pb-40">
@@ -81,11 +81,11 @@ function QrFrame() {
 }
 
 /**
- * Toma la foto y la envía. `reemplaza` es un comprobante sin leer que se cambia por la foto nueva;
- * `qr`, uno que se completa solo con acercar la cámara a su código.
+ * Takes the photo and sends it. `replaces` is an unread receipt to swap for the new photo; `qr`, one
+ * that is completed just by pointing the camera at its code.
  */
-export default function Camara() {
-  const { reemplaza, qr } = useLocalSearchParams<{ reemplaza?: string; qr?: string }>();
+export default function CameraScreen() {
+  const { replaces, qr } = useLocalSearchParams<{ replaces?: string; qr?: string }>();
   const focused = useIsFocused();
   const camera = useRef<CameraView>(null);
   const lastQr = useRef<{ value: string; time: number }>(undefined);
@@ -101,14 +101,14 @@ export default function Camara() {
   function send(photo: Photo) {
     setPreview(photo.uri);
     capture.mutate(
-      { ...photo, replaces: reemplaza ?? qr },
+      { ...photo, replaces: replaces ?? qr },
       {
         onSuccess(sent) {
-          router.setParams({ reemplaza: undefined, qr: undefined });
+          router.setParams({ replaces: undefined, qr: undefined });
           showResult(sent);
         },
-        // No se pudo ni guardar en el teléfono, por ejemplo si no queda espacio.
-        onError: () => router.push({ pathname: "/aviso", params: { tipo: "sinespacio" } }),
+        // It could not even be saved on the phone, for example when there is no space left.
+        onError: () => router.push({ pathname: "/notice", params: { kind: "noSpace" } }),
         onSettled: () => setPreview(undefined),
       },
     );
@@ -136,7 +136,7 @@ export default function Camara() {
         { id: qr, qr: data },
         {
           onSuccess: openNew,
-          onError: () => openReceipt({ id: qr, nueva: "1" }),
+          onError: () => openReceipt({ id: qr, justTaken: "1" }),
           onSettled: () => router.setParams({ qr: undefined }),
         },
       );
@@ -144,14 +144,14 @@ export default function Camara() {
   const reading = !!preview || complete.isPending;
   if (permission && !permission.granted && !undetermined)
     return (
-      <View className="flex-1 bg-camara">
+      <View className="flex-1 bg-camera">
         <NoPermission
           ask={() => void (permission.canAskAgain ? request() : Linking.openSettings())}
         />
       </View>
     );
   return (
-    <View className="flex-1 bg-camara">
+    <View className="flex-1 bg-camera">
       {permission?.granted && (
         <Camera
           ref={camera}
@@ -163,14 +163,14 @@ export default function Camara() {
       {preview && <Image source={{ uri: preview }} className="absolute inset-0" />}
       {qr && !reading && <QrFrame />}
       <View className="absolute top-safe-offset-[14px] left-5">
-        <RoundButton icon="atras" label="Cerrar la cámara" onPress={() => router.back()} />
+        <RoundButton icon="back" label="Cerrar la cámara" onPress={() => router.back()} />
       </View>
-      <View className="absolute inset-x-5 bottom-safe-offset-3 rounded-[34px] bg-camara/88 px-5.5 py-4.5">
+      <View className="absolute inset-x-5 bottom-safe-offset-3 rounded-[34px] bg-camera/88 px-5.5 py-4.5">
         {reading ? (
           <Reading />
         ) : (
           <>
-            <T weight="medio" tint="claro" className="text-center">
+            <T weight="medium" tint="light" className="text-center">
               {qr ? "Acerca la cámara al código QR" : "Que se vea todo el comprobante"}
             </T>
             <View className="mt-3.5 flex-row items-center justify-between">
@@ -180,15 +180,15 @@ export default function Camara() {
                 onPress={() => void choose()}
                 className="size-[54px] items-center justify-center rounded-[20px] bg-white/16 active:opacity-60"
               >
-                <Icon name="galeria" tint="claro" size={25} />
+                <Icon name="gallery" tint="light" size={25} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Tomar foto"
                 onPress={() => void shoot()}
-                className="size-[78px] rounded-full border-4 border-tarjeta p-2 active:scale-[0.94]"
+                className="size-[78px] rounded-full border-4 border-card p-2 active:scale-[0.94]"
               >
-                <View className="flex-1 rounded-full bg-tarjeta" />
+                <View className="flex-1 rounded-full bg-card" />
               </Pressable>
               <View className="w-[54px]" />
             </View>

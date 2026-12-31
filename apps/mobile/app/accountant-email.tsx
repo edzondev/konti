@@ -7,20 +7,20 @@ import { Sheet } from "../components/Sheet";
 import { T, Title } from "../components/Text";
 import { useAccount, useSaveEmail } from "../core/account";
 
-export default function Correo() {
+export default function AccountantEmail() {
   const { data: account } = useAccount();
   const save = useSaveEmail();
   const current = account?.accountantEmail ?? "";
   const form = useForm({
     defaultValues: { email: current },
-    // Vacío borra el correo guardado.
+    // An empty value deletes the saved email.
     onSubmit: ({ value }) =>
       save.mutate(value.email.trim() || null, { onSuccess: () => router.back() }),
   });
   return (
     <Sheet>
       <Title className="px-1.5 pt-2">Correo de tu contador</Title>
-      <T tint="suave" className="mx-1.5 mt-1.5">
+      <T tint="muted" className="mx-1.5 mt-1.5">
         Konti te lo recuerda cuando envías el mes.
       </T>
       <form.Field name="email">
@@ -35,14 +35,14 @@ export default function Correo() {
                 autoComplete="off"
                 keyboardType="email-address"
                 placeholder="nombre@estudio.com"
-                placeholderTextColorClassName="accent-gris"
+                placeholderTextColorClassName="accent-gray"
                 value={field.state.value}
                 onChangeText={field.handleChange}
                 onBlur={field.handleBlur}
-                className="mt-4.5 h-16 rounded-[22px] bg-tarjeta px-5 font-sans-semibold text-[19px] text-texto"
+                className="mt-4.5 h-16 rounded-[22px] bg-card px-5 font-sans-semibold text-[19px] text-ink"
               />
               {save.isError && (
-                <T accessibilityRole="alert" tint="aviso" className="m-1.5">
+                <T accessibilityRole="alert" tint="warning" className="m-1.5">
                   No se pudo guardar. Revisa tu conexión y prueba otra vez.
                 </T>
               )}

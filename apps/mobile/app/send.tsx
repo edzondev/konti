@@ -1,7 +1,7 @@
 import { monthInLima, type DocumentRow } from "@repo/receipt";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Aviso, Heading } from "../components/Aviso";
+import { Notice, Heading } from "../components/Notice";
 import { Button } from "../components/Button";
 import { Card, Fact, Row } from "../components/Card";
 import { Sheet } from "../components/Sheet";
@@ -15,18 +15,18 @@ const reason = (row: DocumentRow) =>
     ? "Una boleta sin leer"
     : `${title(row)}: ${row.missing.length ? whatIsMissing(row) : "parece repetida"}`;
 
-/** Lo que no irá en el paquete: primero lo que el usuario puede resolver ahora. */
+/** What will be left out of the package, starting with what the user can fix now. */
 function LeftOut({ rows }: { rows: DocumentRow[] }) {
   const { waiting } = useOutbox();
   const pending = rows.filter((row) => !row.ready);
   const first = pending[0];
   if (!first && !waiting) return null;
   return (
-    <Card tone="aviso" className="mt-3">
+    <Card tone="warning" className="mt-3">
       <Row
         first
-        icon={first ? "ojo" : "subir"}
-        look="resalta"
+        icon={first ? "alert" : "upload"}
+        look="highlight"
         title={
           pending.length > 1
             ? pending.length + " comprobantes por resolver"
@@ -43,16 +43,16 @@ function LeftOut({ rows }: { rows: DocumentRow[] }) {
         }
         onPress={() =>
           pending.length === 1
-            ? router.replace({ pathname: "/comprobante/[id]", params: { id: first!.id } })
+            ? router.replace({ pathname: "/receipt/[id]", params: { id: first!.id } })
             : router.dismissTo("/")
         }
       />
     </Card>
   );
 }
-export default function Enviar() {
+export default function Send() {
   const params = useLocalSearchParams<{ month?: string }>();
-  // El mes no cambia aunque la hoja siga abierta a medianoche.
+  // The month does not change even if the sheet is still open at midnight.
   const [month] = useState(() => params.month ?? monthInLima());
   const { data: rows = [] } = useMonth(month);
   const email = useAccount().data?.accountantEmail;
@@ -64,7 +64,7 @@ export default function Enviar() {
     return (
       <Sheet>
         <Heading
-          gesto="leer"
+          pose="reading"
           size={132}
           title="Preparando el Excel"
           text={receipts + ", con sus fotos"}
@@ -74,8 +74,8 @@ export default function Enviar() {
   if (share.isError)
     return (
       <Sheet>
-        <Aviso
-          gesto="error"
+        <Notice
+          pose="error"
           title="No salió el Excel"
           text="Tus comprobantes siguen guardados. Prueba otra vez."
           main={["Reintentar", () => share.mutate()]}
@@ -86,10 +86,10 @@ export default function Enviar() {
   if (share.isSuccess)
     return (
       <Sheet>
-        <Aviso
-          gesto="enviado"
+        <Notice
+          pose="sent"
           title={name + " está listo"}
-          // Android no avisa si el archivo llegó a salir.
+          // Android does not tell whether the file was actually sent.
           text="Revisa que haya salido en la app que elegiste. Si agregas otro comprobante de ese mes, puedes enviarlo de nuevo."
           main={["Listo", () => router.back()]}
           other={["Enviar otra vez", () => share.mutate()]}
@@ -106,13 +106,13 @@ export default function Enviar() {
       </Card>
       <Card className="mt-3">
         <Row first icon="excel" title="Excel" detail="Todos los datos del mes" />
-        <Row icon="galeria" title="Fotos" detail="Una por comprobante" />
+        <Row icon="gallery" title="Fotos" detail="Una por comprobante" />
       </Card>
       <LeftOut rows={rows} />
-      <T size="sub" tint="suave" className="my-3.5 text-center">
+      <T size="sub" tint="muted" className="my-3.5 text-center">
         {email ? "Al compartir, elige a " + email : "Por WhatsApp, correo o la app que uses"}
       </T>
-      <Button icon="enviar" disabled={!ready.length} onPress={() => share.mutate()}>
+      <Button icon="share" disabled={!ready.length} onPress={() => share.mutate()}>
         Enviar a mi contador
       </Button>
     </Sheet>

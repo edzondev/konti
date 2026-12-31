@@ -26,13 +26,13 @@ const invoice: Receipt = {
 };
 const receipt: Receipt = { ...invoice, documentType: "boleta", buyerDoc: null, igvCents: null };
 
-describe("QR de comprobantes", () => {
-  it("respeta posiciones, ceros y RUC del adquirente", () => {
+describe("receipt QR", () => {
+  it("respects positions, zeros and the buyer's RUC", () => {
     expect(
       parseQr("20100070970|01|F001|000017|18.00|118.00|2024-02-29|6|10412345679|hash|"),
     ).toEqual({ ...invoice, issuerName: null });
   });
-  it("conserva el DNI de una boleta sin IGV", () => {
+  it("keeps the DNI of a boleta without IGV", () => {
     expect(parseQr("20100070970|03|B012|25|0.00|12.00|2026-12-02|1|12345678")).toMatchObject({
       documentType: "boleta",
       buyerDoc: "12345678",
@@ -43,9 +43,9 @@ describe("QR de comprobantes", () => {
     "https://example.org",
     "20100070970|01|F001|1||50.00|2026-01-01",
     "20100070970|07|F001|1|9|50|2026-01-01",
-  ])("deriva a la IA si no puede interpretar %s", (raw) => expect(parseQr(raw)).toBeNull());
+  ])("falls back to the AI when it cannot parse %s", (raw) => expect(parseQr(raw)).toBeNull());
 });
-it("normaliza los textos de la IA sin convertir faltantes en cero", () => {
+it("normalizes the AI's texts without turning missing values into zero", () => {
   expect(
     fromText({
       issuerName: invoice.issuerName,
@@ -81,15 +81,15 @@ it.each([
   ["1234567890123.00", null],
   ["", null],
   [null, null],
-])("interpreta el monto %s como %s", (raw, value) => expect(parseCents(raw)).toBe(value));
+])("parses the amount %s as %s", (raw, value) => expect(parseCents(raw)).toBe(value));
 it.each([
   ["BOLETA DE VENTA ELECTRÓNICA", "boleta"],
   ["Factura electrónica", "factura"],
   ["Nota de crédito de la factura F001-1", "unknown"],
-])("clasifica %s como %s", (documentType, expected) =>
+])("classifies %s as %s", (documentType, expected) =>
   expect(fromText({ documentType }).documentType).toBe(expected),
 );
-it("en una boleta solo exige tipo, RUC, número, fecha y total", () => {
+it("requires only type, RUC, number, date and total on a boleta", () => {
   expect(missing({ ...receipt, issuerName: null })).toEqual([]);
   expect(
     missing({
@@ -102,31 +102,31 @@ it("en una boleta solo exige tipo, RUC, número, fecha y total", () => {
     }),
   ).toEqual(["issuerRuc", "documentType", "documentNumber", "issueDate", "totalCents"]);
 });
-it("en una factura exige además el RUC del cliente y el IGV", () => {
+it("also requires the buyer's RUC and the IGV on a factura", () => {
   expect(missing(invoice)).toEqual([]);
   expect(missing({ ...invoice, buyerDoc: null, igvCents: null })).toEqual(["buyerDoc", "igvCents"]);
   expect(missing({ ...invoice, buyerDoc: "12345678" })).toEqual(["buyerDoc"]);
 });
-it("admite DNI o RUC en una boleta y rechaza otra cosa sin exigirlo", () => {
+it("accepts a DNI or RUC on a boleta and rejects anything else without requiring it", () => {
   expect(invalid({ ...receipt, buyerDoc: "12345678" })).toEqual([]);
   expect(invalid({ ...receipt, buyerDoc: "10412345679" })).toEqual([]);
   expect(invalid({ ...receipt, buyerDoc: "123" })).toEqual(["buyerDoc"]);
   expect(missing({ ...receipt, buyerDoc: "123" })).toEqual([]);
 });
-it("rechaza un dígito verificador incorrecto o longitud inválida", () => {
+it("rejects a wrong check digit or an invalid length", () => {
   expect(ruc("20100070971")).toBe(false);
   expect(ruc("2010007097")).toBe(false);
 });
-it.each(["2026-02-29", "2025-13-01", "2026-04-31", "01-01-2026"])("rechaza %s", (value) =>
+it.each(["2026-02-29", "2025-13-01", "2026-04-31", "01-01-2026"])("rejects %s", (value) =>
   expect(date(value)).toBe(false),
 );
-it("si el IGV supera el total, lo vacía en la boleta y lo pide en la factura", () => {
+it("clears an IGV above the total on a boleta and requires it on a factura", () => {
   expect(withoutBadIgv({ ...receipt, igvCents: 11801 })).toEqual(receipt);
   const wrong = { ...invoice, igvCents: 11801 };
   expect(withoutBadIgv(wrong)).toEqual(wrong);
   expect(missing(wrong)).toEqual(["igvCents"]);
 });
-it("usa el último día de Lima aunque haya cambiado el año UTC", () =>
+it("uses Lima's last day even if the UTC year has already changed", () =>
   expect(monthInLima(new Date("2026-01-01T04:59:59Z"))).toBe("2025-12"));
 describe("Excel", () => {
   async function parts(r: Receipt) {
@@ -134,15 +134,15 @@ describe("Excel", () => {
     const read = (name: string) => strFromU8(files[name]!);
     return { sheet: read("xl/worksheets/sheet1.xml"), strings: read("xl/sharedStrings.xml") };
   }
-  it("escribe fecha y montos como números y el resto como texto", async () => {
+  it("writes the date and amounts as numbers and the rest as text", async () => {
     const { sheet, strings } = await parts(invoice);
-    // 45351 es el 29/02/2024 en Excel.
+    // 45351 is 29/02/2024 in Excel.
     for (const value of [45351, 118, 18])
       expect(sheet).toMatch(new RegExp(`<c r="..?" s="\\d"><v>${value}</v>`));
     expect(strings).toContain("Lima");
     expect(strings).toContain(">20100070970<");
   });
-  it("no convierte un nombre en fórmula ni deja caracteres que impidan abrirlo", async () => {
+  it("does not turn a name into a formula or leave characters that prevent opening it", async () => {
     const { sheet, strings } = await parts({ ...invoice, issuerName: "=A1&<b>\u0001" });
     expect(strings).toContain("<t>=A1&amp;&lt;b&gt;</t>");
     expect(sheet).not.toContain("<f>");

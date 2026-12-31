@@ -26,7 +26,7 @@ export const useMonth = (month = monthInLima()) =>
     queryKey: ["documents", month],
     queryFn: () => api<DocumentRow[]>("/documents?month=" + month),
   });
-/** Los meses que tienen comprobantes, y cuántos están listos en cada uno. */
+/** The months that have receipts, and how many are ready in each one. */
 export const useMonths = () =>
   useQuery({
     queryKey: ["documents", "months"],
@@ -68,7 +68,7 @@ async function findQr(uri: string) {
   const codes = await scanFromURLAsync(uri, ["qr"]).catch(() => []);
   return codes.find((code) => parseQr(code.data))?.data;
 }
-/** Guarda la foto en el teléfono y la sube. */
+/** Saves the photo on the phone and uploads it. */
 export function useCapture() {
   const cache = useQueryClient();
   const user = useUser();
@@ -78,7 +78,7 @@ export function useCapture() {
     onSuccess: (sent) => ("row" in sent ? remember(cache, sent.row) : refresh(cache)),
   });
 }
-/** Las fotos de este usuario que siguen en el teléfono. */
+/** This user's photos that are still on the phone. */
 export function useOutbox() {
   const cache = useQueryClient();
   const user = useUser();
@@ -95,7 +95,7 @@ export function useOutbox() {
     },
   };
 }
-/** Al abrir la app y al volver a ella: sube lo pendiente y refresca las consultas. */
+/** When the app opens or comes back: uploads what is pending and refreshes the queries. */
 export function useResume() {
   const cache = useQueryClient();
   const userId = useUser()?.id;
@@ -122,13 +122,13 @@ export function useShareMonth(month: string) {
   return useMutation({
     mutationFn: async () => {
       await shareMonth(month);
-      // El paquete ya salió del teléfono: si no se pudo anotar, no es un error para el usuario.
+      // The package already left the phone: failing to record it is not an error for the user.
       await api("/sends", "POST", { month }).catch(() => {});
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ["sends", month] }),
   });
 }
-/** El total de lo que está listo, sin mezclar soles con dólares. */
+/** The total of what is ready, without mixing soles and dollars. */
 export function totals(rows: DocumentRow[]) {
   const ready = rows.filter((row) => row.ready);
   const sum = (currency: DocumentRow["currency"]) =>

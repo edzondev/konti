@@ -17,17 +17,17 @@ export const count = (n: number, one: string, many: string) => n + " " + (n === 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const spanish = { locale: es, in: lima };
-/** "2025-01" → "enero", sin decir el año. */
+/** "2025-01" → "enero", without the year. */
 export const monthOnly = (iso: string) => format(parseISO(iso), "MMMM", { locale: es });
-/** El mes de "2026-12" o "2026-12-20" → "diciembre". Si no es de este año: "enero de 2025". */
+/** The month of "2026-12" or "2026-12-20" → "diciembre". If not in this year: "enero de 2025". */
 export function monthName(iso = monthInLima(), join = " de ") {
   const [year] = iso.split("-");
   return monthOnly(iso) + (monthInLima().startsWith(year!) ? "" : join + year);
 }
-/** Para títulos: "Diciembre" o "Enero 2025". */
+/** For titles: "Diciembre" or "Enero 2025". */
 export const monthTitle = (iso?: string) => capital(monthName(iso, " "));
 export const nextMonthName = () => format(addMonths(new Date(), 1, { in: lima }), "MMMM", spanish);
-/** "miércoles 30 de diciembre", en hora de Lima. */
+/** "miércoles 30 de diciembre", in Lima time. */
 export const today = () => format(new Date(), "EEEE d 'de' MMMM", spanish);
 /** "2026-12-20" → "20 dic" */
 export const shortDate = (iso: string) => format(parseISO(iso), "d MMM", { locale: es });
@@ -38,7 +38,7 @@ const types = { boleta: "Boleta", factura: "Factura", unknown: "Comprobante" };
 export const typeName = (row: Pick<DocumentRow, "documentType">) => types[row.documentType];
 export const title = (row: DocumentRow) =>
   row.issuerName ?? [typeName(row), row.documentNumber].filter(Boolean).join(" ");
-/** Lo que el usuario debe buscar en su comprobante. */
+/** What the user has to look for on their receipt. */
 const lacks = {
   issuerName: "el comercio",
   issuerRuc: "el RUC",

@@ -6,17 +6,17 @@ import { Platform, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
 const android = Platform.OS === "android";
-// En Android la hoja es una ventana aparte: solo Compose sabe cuánto espacio deja el teclado.
+// On Android the sheet is a separate window: only Compose knows how much room the keyboard leaves.
 const keyboard = android ? [imePadding()] : undefined;
 const Scroll = Platform.OS === "ios" ? Fragment : ScrollView;
 const matchHeight = { vertical: true };
 const closingTime = 250;
 
-/** Contenido de una ruta que se abre como hoja. Mide lo que mide su contenido y, si no cabe, se desplaza. */
+/** Content of a route that opens as a sheet. It is as tall as its content and scrolls if it does not fit. */
 export function Sheet({ children }: { children: ReactNode }) {
-  const { backgroundColor } = useResolveClassNames("bg-fondo");
+  const { backgroundColor } = useResolveClassNames("bg-background");
   const [leave, setLeave] = useState<() => void>();
-  // La ruta espera a que la hoja termine de bajar, sin importar quién navegue.
+  // The route waits for the sheet to finish closing, no matter who navigates.
   usePreventRemove(true, ({ repeat }) => setLeave(() => repeat));
   useEffect(() => {
     if (!leave) return;
@@ -33,8 +33,11 @@ export function Sheet({ children }: { children: ReactNode }) {
     >
       <Scroll>
         <RNHostView matchContents={matchHeight}>
-          {/* Mientras baja sigue a la vista: un segundo toque repetiría la acción. */}
-          <View pointerEvents={leave ? "none" : "auto"} className="bg-fondo px-4.5 pt-1 pb-4.5">
+          {/* It stays visible while closing: a second tap would repeat the action. */}
+          <View
+            pointerEvents={leave ? "none" : "auto"}
+            className="bg-background px-4.5 pt-1 pb-4.5"
+          >
             {children}
           </View>
         </RNHostView>

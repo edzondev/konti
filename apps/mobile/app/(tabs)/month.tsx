@@ -1,11 +1,11 @@
 import { monthInLima, type DocumentRow } from "@repo/receipt";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
-import { LoadError, Standing } from "../../components/Aviso";
+import { LoadError, Standing } from "../../components/Notice";
 import { Button } from "../../components/Button";
 import { Card, Row } from "../../components/Card";
 import { Icon } from "../../components/Icon";
-import { Monto } from "../../components/Monto";
+import { Amount } from "../../components/Amount";
 import { Screen } from "../../components/Screen";
 import { Skeleton } from "../../components/Skeleton";
 import { SectionTitle, T, Title } from "../../components/Text";
@@ -27,15 +27,15 @@ function Item({ row, first }: { row: DocumentRow; first: boolean }) {
   return (
     <Row
       first={first}
-      icon={ready ? "recibo" : "ojo"}
-      look={ready ? "normal" : "aviso"}
+      icon={ready ? "receipt" : "alert"}
+      look={ready ? "normal" : "warning"}
       title={row.status === "failed" ? "Boleta sin leer" : title(row)}
       detail={status(row)}
       onPress={() => openReceipt({ id: row.id })}
       right={
         <View className="items-end gap-px">
-          <T weight="fuerte">{totalCents === null ? "S/\u00a0?" : money(totalCents, currency)}</T>
-          <T size="sub" tint="suave">
+          <T weight="strong">{totalCents === null ? "S/\u00a0?" : money(totalCents, currency)}</T>
+          <T size="sub" tint="muted">
             {issueDate ? shortDate(issueDate) : "Sin fecha"}
           </T>
         </View>
@@ -48,12 +48,12 @@ function Content({ month }: { month: string }) {
   const current = month === monthInLima();
   if (isPending) return <Skeleton />;
   if (!rows) return <LoadError retry={() => void refetch()} />;
-  // Se eliminó o cambió de fecha lo último que quedaba en ese mes.
-  if (!rows.length && !current) return <Redirect href="/mes" />;
+  // The last receipt of that month was deleted or moved to another date.
+  if (!rows.length && !current) return <Redirect href="/month" />;
   if (!rows.length)
     return (
       <Standing
-        gesto="duda"
+        pose="doubt"
         title="Todavía no hay nada"
         text="Aquí verás lo que gastas en el mes y cada comprobante."
       />
@@ -63,26 +63,26 @@ function Content({ month }: { month: string }) {
   return (
     <>
       <View className="items-center gap-2 pt-7.5 pb-4.5">
-        <T weight="medio" tint="suave">
+        <T weight="medium" tint="muted">
           {current ? "Gastaste este mes" : "Gastaste en " + monthName(month)}
         </T>
-        <Monto
-          size="mes"
+        <Amount
+          size="month"
           cents={onlyDollars ? dollars : soles}
           currency={onlyDollars ? "USD" : "PEN"}
         />
-        {!!soles && !!dollars && <T weight="fuerte">y {money(dollars, "USD")} en dólares</T>}
-        <View className="rounded-full bg-hueco px-3.5 py-1.5">
-          <T weight="medio" size="sub">
+        {!!soles && !!dollars && <T weight="strong">y {money(dollars, "USD")} en dólares</T>}
+        <View className="rounded-full bg-well px-3.5 py-1.5">
+          <T weight="medium" size="sub">
             {count(ready.length, "comprobante", "comprobantes")}
           </T>
         </View>
       </View>
       <Button
-        tone="noche"
-        icon="enviar"
+        tone="night"
+        icon="share"
         disabled={!ready.length}
-        onPress={() => router.push({ pathname: "/enviar", params: { month } })}
+        onPress={() => router.push({ pathname: "/send", params: { month } })}
       >
         Enviar a mi contador
       </Button>
@@ -95,7 +95,7 @@ function Content({ month }: { month: string }) {
     </>
   );
 }
-/** El mes que se ve. Se puede tocar solo si hay otro a donde ir. */
+/** The month on screen. It is tappable only if there is another one to go to. */
 function Heading({ month }: { month: string }) {
   const { data: months = [] } = useMonths();
   const name = <Title size="h1">{monthTitle(month)}</Title>;
@@ -105,15 +105,15 @@ function Heading({ month }: { month: string }) {
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Elige otro mes"
-      onPress={() => router.push({ pathname: "/meses", params: { month } })}
+      onPress={() => router.push({ pathname: "/months", params: { month } })}
       className="mx-1.5 -my-[5px] min-h-12 flex-row items-center gap-2 self-start active:opacity-60"
     >
       {name}
-      <Icon name="abre" size={26} />
+      <Icon name="expand" size={26} />
     </Pressable>
   );
 }
-export default function Mes() {
+export default function MonthScreen() {
   const { month = monthInLima() } = useLocalSearchParams<{ month?: string }>();
   return (
     <Screen bar>

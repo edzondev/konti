@@ -3,15 +3,15 @@ import { Icon, type IconName } from "./Icon";
 import { T } from "./Text";
 
 const tones = {
-  azul: { box: "bg-azul", content: "claro" },
-  noche: { box: "bg-noche", content: "claro" },
-  claro: { box: "bg-tarjeta", content: "texto" },
-  apagado: { box: "bg-apagado", content: "suave" },
+  blue: { box: "bg-blue", content: "light" },
+  night: { box: "bg-night", content: "light" },
+  light: { box: "bg-card", content: "ink" },
+  disabled: { box: "bg-disabled", content: "muted" },
 } as const;
 export function Button({
   children,
   onPress,
-  tone = "azul",
+  tone = "blue",
   icon,
   disabled,
   small,
@@ -19,14 +19,14 @@ export function Button({
 }: {
   children: string;
   onPress: () => void;
-  tone?: "azul" | "noche" | "claro";
+  tone?: "blue" | "night" | "light";
   icon?: IconName;
   disabled?: boolean;
-  /** El de las tarjetas de Hoy: más bajo y del ancho de su texto. */
+  /** The one on Today's cards: shorter and as wide as its text. */
   small?: boolean;
   className?: string;
 }) {
-  const { box, content } = tones[disabled ? "apagado" : tone];
+  const { box, content } = tones[disabled ? "disabled" : tone];
   const size = small ? "min-h-12 px-5" : "min-h-[58px] px-4";
   return (
     <Pressable
@@ -37,13 +37,13 @@ export function Button({
       className={`flex-row items-center justify-center gap-2.5 rounded-full active:scale-[0.97] ${size} ${box} ${className}`}
     >
       {icon && <Icon name={icon} tint={content} size={22} />}
-      <T weight="fuerte" tint={content} className="shrink text-center">
+      <T weight="strong" tint={content} className="shrink text-center">
         {children}
       </T>
     </Pressable>
   );
 }
-/** Acción secundaria, solo texto. `quiet` es la que no conviene destacar, como eliminar. */
+/** Text-only secondary action. `quiet` is for one that should not stand out, such as deleting. */
 export function Link({
   children,
   onPress,
@@ -62,7 +62,7 @@ export function Link({
       onPress={onPress}
       className="min-h-12 justify-center px-1.5 active:opacity-60 disabled:opacity-60"
     >
-      <T weight="fuerte" size={quiet ? "sub" : "base"} tint={quiet ? "suave" : "azul"}>
+      <T weight="strong" size={quiet ? "sub" : "base"} tint={quiet ? "muted" : "blue"}>
         {children}
       </T>
     </Pressable>
@@ -82,7 +82,7 @@ export function RoundButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className="size-12 items-center justify-center rounded-full bg-tarjeta active:opacity-60"
+      className="size-12 items-center justify-center rounded-full bg-card active:opacity-60"
     >
       <Icon name={icon} />
     </Pressable>

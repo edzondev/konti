@@ -7,16 +7,16 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "src/index.ts",
     domains: ["api.konti.dev"],
-    // Todas las peticiones: con una muestra, los avisos de errores perderían casos.
+    // Every request: with a sample, the error alerts would miss cases.
     observability: { enabled: true, logs: { headSamplingRate: 1 } },
     env: {
       GOOGLE_WEB_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
-      // No es confidencial, pero en local .dev.vars solo sustituye a los secretos.
+      // Not confidential, but locally .dev.vars only overrides secrets.
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
-      // Lecturas con IA por mes: por usuario según su plan y entre todos. Los topes por plan son
-      // provisionales hasta tener datos reales de uso (ADR 0003).
+      // AI reads per month: per user, by plan, and across all users. The limits per plan are
+      // provisional until there is real usage data (ADR 0003).
       AI_READS_FREE: bindings.text("100"),
       AI_READS_PAID: bindings.text("500"),
       AI_READS_GLOBAL: bindings.text("1000"),
