@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "expo start",
     "build": "expo export --platform android --platform ios",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eas-build-pre-install": "npm config set \"//npm.pkg.github.com/:_authToken=$NPM_TOKEN_GOOGLE_SIGN_IN\""
   },
   "dependencies": {
     "@better-auth/expo": "1.7.31",

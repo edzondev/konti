@@ -1,6 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+# The paid Google sign-in. Its token never goes in the repository (see the README).
+registries:
+  "@react-native-google-signin": https://npm.pkg.github.com/
 allowBuilds:
   esbuild: true
   workerd: true

@@ -1,8 +1,14 @@
+import { GoogleOneTapSignIn } from "@react-native-google-signin/google-signin";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as SecureStore from "expo-secure-store";
 import { api } from "../api";
 import { authClient } from "./auth-client";
 import { discardAll } from "./outbox";
+
+// The API's own client ID: Google issues the token for it. It is not a secret.
+GoogleOneTapSignIn.configure({
+  webClientId: "65550562628-ej4r3nf2e76om0kdjs0ihr93u709tkeq.apps.googleusercontent.com",
+});
 
 type Account = { accountantEmail: string | null };
 const saveEmail = (accountantEmail: string | null) =>
@@ -36,12 +42,22 @@ export function useSaveEmail() {
     onSuccess: (account) => cache.setQueryData(["account"], account),
   });
 }
+/** Android's own Google sheet gives the token, and the API verifies it. Closing it is not an error. */
 export async function signIn() {
-  const { error } = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+  const google = await GoogleOneTapSignIn.authenticate();
+  if (google.isCancelled) return;
+  const token = google.user?.idToken;
+  if (!token) throw google.error ?? Error("Google returned no ID token");
+  const { error } = await authClient.signIn.social({ provider: "google", idToken: { token } });
   if (error) throw Error(error.message);
+}
+/** Also leaves Google, so the next sign-in asks which account to use. */
+export async function signOut() {
+  await authClient.signOut();
+  await GoogleOneTapSignIn.signOut();
 }
 export async function deleteAccount(userId: string) {
   await api("/me", "DELETE");
   discardAll(userId);
-  await authClient.signOut();
+  await signOut();
 }

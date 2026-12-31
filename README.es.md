@@ -37,11 +37,14 @@ Usa Node.js 24, pnpm 12.4.1 y una compilación de desarrollo de Expo SDK 58. Par
 ```sh
 git clone https://github.com/edzondev/konti.git
 cd konti
+npm config set "//npm.pkg.github.com/:_authToken=$NPM_TOKEN_GOOGLE_SIGN_IN"
 pnpm install --frozen-lockfile
 cp apps/worker/.dev.vars.example apps/worker/.dev.vars
 ```
 
-Completa las variables del Worker. Registra en Google el retorno a `<BETTER_AUTH_URL>/api/auth/callback/google`. Usa una dirección HTTPS accesible desde el celular.
+`NPM_TOKEN_GOOGLE_SIGN_IN` es el token de la [licencia de Google Sign In](https://react-native-google-signin.github.io/docs/install). También va como secreto de GitHub Actions y como variable de entorno en EAS.
+
+Completa las variables del Worker. En Google Cloud crea un cliente Android con el paquete `com.konti.app` y el SHA-1 de la firma de la app. Usa una dirección HTTPS accesible desde el celular.
 
 ```sh
 pnpm --filter @repo/worker exec cf auth login
@@ -78,7 +81,7 @@ Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_REA
 
 Nada se publica solo: el CI únicamente revisa el código. Para publicar a mano, ejecuta `pnpm --filter @repo/worker deploy:prod` para la API y `pnpm --filter @repo/landing run deploy` para la web. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si una falla, se detiene el despliegue.
 
-La configuración del Worker exige indicar `--mode` (`develop` o `prod`), así que ningún comando publica en producción por accidente. Cada Worker guarda sus secretos en Cloudflare. Registra en Google `<BETTER_AUTH_URL>/api/auth/callback/google` de cada uno.
+La configuración del Worker exige indicar `--mode` (`develop` o `prod`), así que ningún comando publica en producción por accidente. Cada Worker guarda sus secretos en Cloudflare. La app publicada antes de la 2.1.0 inicia sesión en el navegador, así que producción conserva el retorno `https://api.konti.dev/api/auth/callback/google` y `GOOGLE_CLIENT_SECRET`.
 
 Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `AI read failed`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
 

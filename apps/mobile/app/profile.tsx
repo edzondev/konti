@@ -5,8 +5,7 @@ import { Card, Row } from "../components/Card";
 import { Icon } from "../components/Icon";
 import { Screen } from "../components/Screen";
 import { T, Title } from "../components/Text";
-import { useAccount, useUser } from "../core/account";
-import { authClient } from "../core/auth-client";
+import { signOut, useAccount, useUser } from "../core/account";
 import { openPrivacy, openTerms } from "../legal";
 
 function Legal({ label, first, onPress }: { label: string; first?: boolean; onPress: () => void }) {
@@ -49,7 +48,7 @@ export default function Profile() {
         <Legal label="Privacidad" onPress={openPrivacy} />
       </Card>
       <View className="mt-auto gap-1.5">
-        <Button tone="light" onPress={() => void authClient.signOut()}>
+        <Button tone="light" onPress={() => void signOut()}>
           Cerrar sesión
         </Button>
         <View className="items-center">
