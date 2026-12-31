@@ -26,6 +26,10 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Allow downloading the paid Google sign-in
+        run: npm config set "//npm.pkg.github.com/:_authToken=$NPM_TOKEN_GOOGLE_SIGN_IN"
+        env:
+          NPM_TOKEN_GOOGLE_SIGN_IN: ${{ secrets.NPM_TOKEN_GOOGLE_SIGN_IN }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check

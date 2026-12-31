@@ -1,6 +1,7 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { makeSignature } from "better-auth/crypto";
+import { sign } from "hono/jwt";
 import worker from "./index";
 import { session, user } from "./schema";
 import { d1, db, env, reset } from "./testing";
@@ -41,6 +42,53 @@ it("answers get-session without a cookie with an empty session", async () => {
   expect(res.status).toBe(200);
   expect(await res.json()).toBeNull();
 });
+it("signs in with the ID token of the native Google sheet, only if it is for Konti", async () => {
+  const { privateKey, publicKey } = await crypto.subtle.generateKey(
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["sign", "verify"],
+  );
+  const jwk = async (key: CryptoKey) => ({
+    ...(await crypto.subtle.exportKey("jwk", key)),
+    alg: "RS256",
+    kid: "google-key",
+  });
+  const keys = [await jwk(publicKey)];
+  vi.stubGlobal("fetch", async () => Response.json({ keys }));
+  const signInFor = async (aud: string) => {
+    const iat = Math.floor(Date.now() / 1000);
+    const claims = {
+      iss: "https://accounts.google.com",
+      sub: "google-rosa",
+      aud,
+      iat,
+      exp: iat + 60,
+    };
+    const profile = { email: "rosa@x.pe", email_verified: true, name: "Rosa" };
+    const token = await sign({ ...claims, ...profile }, await jwk(privateKey), "RS256");
+    return dispatch("/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { "content-type": "application/json", "expo-origin": "appkonti://" },
+      body: JSON.stringify({ provider: "google", idToken: { token } }),
+    });
+  };
+  try {
+    expect((await signInFor("another-app")).status).toBe(401);
+    const res = await signInFor(authEnv.GOOGLE_WEB_CLIENT_ID);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ redirect: false, user: { email: "rosa@x.pe" } });
+    expect(res.headers.get("set-cookie")).toContain("session_token");
+  } finally {
+    vi.unstubAllGlobals();
+    await db.delete(user).where(eq(user.email, "rosa@x.pe"));
+  }
+});
+// The app published before 2.1.0 signs in through the browser.
 it("starts the Google flow for the mobile client", async () => {
   const res = await dispatch("/api/auth/sign-in/social", {
     method: "POST",

@@ -1,3 +1,3 @@
-import { openBrowserAsync } from "expo-web-browser";
-export const openTerms = () => openBrowserAsync("https://konti.dev/terminos/");
-export const openPrivacy = () => openBrowserAsync("https://konti.dev/privacidad/");
+import { Linking } from "react-native";
+export const openTerms = () => Linking.openURL("https://konti.dev/terminos/");
+export const openPrivacy = () => Linking.openURL("https://konti.dev/privacidad/");
