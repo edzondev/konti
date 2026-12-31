@@ -9,7 +9,7 @@ export type Env = InferEnv<UnwrapConfig<typeof config>["worker"]>;
 export const connect = (env: Env) => drizzle(env.DB);
 export type Db = ReturnType<typeof connect>;
 type Auth = ReturnType<typeof createAuth>;
-// El isolate reutiliza la instancia: la config sale de env, que no cambia entre peticiones.
+// The isolate reuses the instance: its config comes from env, which does not change between requests.
 let cached: Auth | undefined;
 function createAuth(env: Env, db: Db) {
   return betterAuth({
@@ -18,7 +18,7 @@ function createAuth(env: Env, db: Db) {
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     trustedOrigins: ["appkonti://"],
     plugins: [expo()],
-    // Evita dos consultas de sesión por petición durante cinco minutos.
+    // Avoids two session queries per request for five minutes.
     session: { cookieCache: { enabled: true, maxAge: 300 } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     socialProviders: {

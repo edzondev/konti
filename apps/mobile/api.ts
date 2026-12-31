@@ -1,14 +1,24 @@
+import type { DocumentRow, Failure } from "@repo/receipt";
+import Constants from "expo-constants";
 import { File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
 import { authClient } from "./core/auth-client";
-import type { DocumentRow } from "@repo/receipt";
+
 const base = process.env.EXPO_PUBLIC_API_URL;
-export async function headers() {
-  return { Cookie: await authClient.getCookie() };
+async function headers() {
+  return {
+    Cookie: await authClient.getCookie(),
+    // Lets the Worker tell when nobody uses 2.0.0 anymore, which does not send its version.
+    "X-Konti-App": Constants.expoConfig?.version ?? "",
+  };
 }
-export class Duplicate extends Error {
-  constructor(public existing?: DocumentRow) {
-    super("Ya lo tenías registrado");
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message = "No se pudo completar la operación",
+    public existing?: DocumentRow,
+  ) {
+    super(message);
   }
 }
 export async function api<T>(path: string, method = "GET", body?: FormData | object): Promise<T> {
@@ -21,41 +31,34 @@ export async function api<T>(path: string, method = "GET", body?: FormData | obj
       ...(!form && body ? { "Content-Type": "application/json" } : {}),
     },
     body: form ? body : JSON.stringify(body),
+    // Reading with AI can take up to 45 seconds, on top of the upload.
+    signal: AbortSignal.timeout(90_000),
   });
   if (res.status === 204) return undefined as T;
   const result = await res.json().catch(() => null);
-  if (res.status === 409) throw new Duplicate(result?.existing);
-  if (!res.ok || !result) throw Error(result?.error ?? "No se pudo completar la operación");
+  if (!res.ok || !result) throw new ApiError(res.status, result?.error, result?.existing);
   return result;
 }
-export type Capture = {
-  uri: string;
-  type: string;
-  source: "camera" | "gallery" | "share";
-  qr?: string;
-};
-export function upload(input: Capture) {
+
+/** The receipt and, if it could not be read, why. */
+export type Reading = DocumentRow & { failure: Failure | null };
+export function upload(file: File, type: string, qr?: string) {
   const data = new FormData();
-  // El fetch de Expo no acepta { uri }: lee el archivo con bytes().
-  data.append("file", {
-    name: "comprobante." + input.type.split("/")[1],
-    type: input.type,
-    bytes: () => new File(input.uri).bytes(),
-  } as unknown as Blob);
-  data.append("source", input.source);
-  if (input.qr) data.append("qr", input.qr);
-  return api<DocumentRow>("/documents", "POST", data);
+  // Expo's fetch does not accept { uri }: it reads the file through bytes().
+  data.append("file", { name: file.name, type, bytes: () => file.bytes() } as unknown as Blob);
+  if (qr) data.append("qr", qr);
+  return api<Reading>("/documents", "POST", data);
 }
-export async function share(path: string, name: string, mimeType: string) {
-  const target = new File(Paths.cache, name);
+/** Downloads the month's package and opens the share menu. */
+export async function shareMonth(month: string) {
+  const target = new File(Paths.cache, "Konti-" + month + ".zip");
   try {
-    await File.downloadFileAsync(base + path, target, {
+    await File.downloadFileAsync(base + "/exports?month=" + month, target, {
       headers: await headers(),
       idempotent: true,
     });
-    await shareAsync(target.uri, { mimeType });
+    await shareAsync(target.uri, { mimeType: "application/zip" });
   } finally {
     if (target.exists) target.delete();
   }
 }
-export const imageUrl = (id: string) => base + "/documents/" + id + "/image";

@@ -1,30 +1,26 @@
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler, type ValidationTargets } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { and, eq, desc, sql } from "drizzle-orm";
-import { invalid, parseQr } from "@repo/receipt";
+import { vValidator } from "@hono/valibot-validator";
+import { and, desc, eq, sql } from "drizzle-orm";
+import * as v from "valibot";
+import { Email, fields, invalid, parseQr, type Field } from "@repo/receipt";
 import { auth, connect, type Db, type Env } from "./db";
-import { documents as d, user } from "./schema";
-import { duplicate, mapReceipt, queue, startReading, type Row } from "./read";
-import { archive, csv } from "./export";
+import { aiUsage, ANONYMOUS, documents as d, monthlySends, profile, user } from "./schema";
+import { duplicate, read } from "./read";
+import {
+  Changes,
+  columns,
+  fromLegacy,
+  isReady,
+  receiptOf,
+  view,
+  withoutBadIgv,
+  type Row,
+} from "./receipt";
+import { archive } from "./export";
 type App = { Bindings: Env; Variables: { db: Db; uid: string } };
 const app = new Hono<App>();
 const owned = (uid: string, id: string) => and(eq(d.userId, uid), eq(d.id, id));
-// Los reintentos de la cola duran unos nueve minutos. Pasado este plazo ya nadie leerá el archivo.
-const STUCK_MS = 15 * 60_000;
-function view(r: Row) {
-  const { id, confirmed, mimeType, duplicateOfId, createdAt, extractionSource } = r;
-  const stuck = r.status === "pending" && Date.now() - r.updatedAt.getTime() > STUCK_MS;
-  return {
-    id,
-    status: stuck ? "failed" : r.status,
-    confirmed,
-    mimeType,
-    duplicateOfId,
-    createdAt,
-    extractionSource,
-    ...mapReceipt(r),
-  };
-}
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth(c.env, connect(c.env)).handler(c.req.raw));
 const requireSession: MiddlewareHandler<App> = async (c, next) => {
   const db = connect(c.env);
@@ -37,46 +33,70 @@ const requireSession: MiddlewareHandler<App> = async (c, next) => {
 app.use("/documents", requireSession);
 app.use("/documents/*", requireSession);
 app.use("/exports", requireSession);
+app.use("/sends", requireSession);
 app.use("/me", requireSession);
-/** Comprobantes del mes: por emisión o, si falta la fecha, por captura en Lima. */
+/** The receipt's month: by issue date or, without one, by capture. Lima is always UTC-5. */
+const monthOf = sql<string>`substr(coalesce(${d.issueDate}, date(${d.createdAt} / 1000, 'unixepoch', '-5 hours')), 1, 7)`;
 async function monthRows(c: Context<App>, month: string) {
   return c.var.db
     .select()
     .from(d)
-    .where(
-      and(
-        eq(d.userId, c.var.uid),
-        // Lima está siempre en UTC-5.
-        sql`substr(coalesce(${d.issueDate}, date(${d.createdAt} / 1000, 'unixepoch', '-5 hours')), 1, 7) = ${month}`,
-      ),
-    )
+    .where(and(eq(d.userId, c.var.uid), eq(monthOf, month)))
     .orderBy(sql`${d.issueDate} desc nulls first`, desc(d.createdAt));
 }
-const validMonth: MiddlewareHandler<App> = async (c, next) => {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(c.req.query("month") ?? ""))
-    return c.json({ error: "Mes inválido" }, 400);
-  await next();
-};
+/** Validates the input against a schema and returns the error in the API's format. */
+const validate = <T extends v.GenericSchema, K extends keyof ValidationTargets>(
+  target: K,
+  schema: T,
+  error: string,
+) =>
+  vValidator(target, schema, (result, c) => (result.success ? undefined : c.json({ error }, 400)));
+const Month = v.object({ month: v.pipe(v.string(), v.regex(/^\d{4}-(0[1-9]|1[0-2])$/)) });
+const validMonth = validate("query", Month, "Mes inválido");
 app.get("/documents", validMonth, async (c) =>
-  c.json((await monthRows(c, c.req.query("month")!)).map(view)),
+  c.json((await monthRows(c, c.req.valid("query").month)).map(view)),
 );
 app.get("/exports", validMonth, async (c) => {
-  const month = c.req.query("month")!;
-  const ready = (await monthRows(c, month)).filter((r) => r.confirmed);
-  if (!ready.length) return c.json({ error: "No hay comprobantes confirmados" }, 409);
-  if (c.req.query("format") === "csv")
-    return new Response(csv(ready), {
-      headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store" },
-    });
+  const month = c.req.valid("query").month;
+  const ready = (await monthRows(c, month)).filter(isReady);
+  if (!ready.length) return c.json({ error: "No hay comprobantes listos" }, 409);
   return archive(c.env.FILES, ready, month);
 });
+/** The months with receipts, newest first, and how many are ready in each one. */
+app.get("/documents/months", async (c) => {
+  const rows = await c.var.db
+    .select({ month: monthOf, row: d })
+    .from(d)
+    .where(eq(d.userId, c.var.uid))
+    .orderBy(desc(monthOf));
+  const months = new Map<string, number>();
+  for (const { month, row } of rows)
+    months.set(month, (months.get(month) ?? 0) + (isReady(row) ? 1 : 0));
+  return c.json([...months].map(([month, ready]) => ({ month, ready })));
+});
+/** Everything left to resolve, from any month: unread, incomplete or duplicated. */
+app.get("/documents/pending", async (c) => {
+  // The "ready" rule lives in packages/receipt, so the filter runs here and not in SQL.
+  const rows = await c.var.db
+    .select()
+    .from(d)
+    .where(eq(d.userId, c.var.uid))
+    .orderBy(desc(d.createdAt));
+  return c.json(rows.filter((row) => !isReady(row)).map(view));
+});
 
-/** Cada lectura puede costar una página de OCR. */
+/** Every read can cost an AI call. */
 const limitReads: MiddlewareHandler<App> = async (c, next) => {
   const { success } = await c.env.UPLOADS.limit({ key: c.var.uid });
   if (!success) return c.json({ error: "Espera un minuto antes de guardar más" }, 429);
   await next();
 };
+/** A SUNAT QR code that can be parsed. */
+const Qr = v.pipe(
+  v.string(),
+  v.maxLength(500),
+  v.check((value) => !!parseQr(value)),
+);
 const formats: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -85,7 +105,7 @@ const formats: Record<string, string> = {
 };
 app.post("/documents", limitReads, bodyLimit({ maxSize: 11 * 1024 * 1024 }), async (c) => {
   const { db, uid: userId } = c.var;
-  const { file, qr, source } = await c.req.parseBody();
+  const { file, qr } = await c.req.parseBody();
   if (
     !(file instanceof File) ||
     !Object.hasOwn(formats, file.type) ||
@@ -99,8 +119,7 @@ app.post("/documents", limitReads, bodyLimit({ maxSize: 11 * 1024 * 1024 }), asy
   ).join("");
   const objectKey =
     "users/" + userId + "/documents/" + crypto.randomUUID() + "." + formats[file.type];
-  const metadata: Record<string, string> = {};
-  if (typeof qr === "string" && qr.length < 500 && parseQr(qr)) metadata.qr = qr;
+  const metadata: Record<string, string> = v.is(Qr, qr) ? { qr } : {};
   await c.env.FILES.put(objectKey, bytes, {
     httpMetadata: { contentType: file.type },
     customMetadata: metadata,
@@ -115,7 +134,8 @@ app.post("/documents", limitReads, bodyLimit({ maxSize: 11 * 1024 * 1024 }), asy
         objectKey,
         mimeType: file.type,
         sizeBytes: file.size,
-        source: source === "camera" || source === "share" ? source : "gallery",
+        status: "failed",
+        source: "gallery",
       })
       .onConflictDoNothing()
       .returning();
@@ -129,7 +149,8 @@ app.post("/documents", limitReads, bodyLimit({ maxSize: 11 * 1024 * 1024 }), asy
       .where(and(eq(d.userId, userId), eq(d.sha256, sha256)));
     return c.json({ error: "Ya lo tenías registrado", existing: existing && view(existing) }, 409);
   }
-  return c.json(view(await startReading(db, c.env, row, metadata.qr)), 201);
+  const result = await read(db, c.env, row, bytes, metadata.qr);
+  return c.json({ ...view(result.row), failure: result.failure }, 201);
 });
 app.use("/documents/:id/*", async (c, next) => {
   if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(c.req.param("id") ?? ""))
@@ -157,49 +178,60 @@ app.get("/documents/:id/image", async (c) => {
   });
 });
 app.post("/documents/:id/retry", limitReads, async (c) => {
-  const { db, uid } = c.var;
+  const { db } = c.var;
   const row = await findOwned(c, c.req.param("id"));
   if (!row) return c.notFound();
-  if (view(row).status !== "failed") return c.json(view(row));
-  const [reset] = await db
-    .update(d)
-    .set({ status: "pending", updatedAt: new Date() })
-    .where(owned(uid, row.id))
-    .returning();
-  if (!reset) return c.notFound();
-  const file = await c.env.FILES.head(row.objectKey);
-  return c.json(view(await startReading(db, c.env, reset, file?.customMetadata?.qr)));
+  if (row.status === "ready") return c.json({ ...view(row), failure: null });
+  const file = await c.env.FILES.get(row.objectKey);
+  if (!file) return c.json({ error: "El archivo ya no está disponible" }, 410);
+  // The app can send the QR to complete a receipt whose photo could not be read.
+  const sent = v.safeParse(v.object({ qr: Qr }), await c.req.json().catch(() => null));
+  const qr = sent.success ? sent.output.qr : file.customMetadata?.qr;
+  const result = await read(db, c.env, row, await file.arrayBuffer(), qr);
+  return c.json({ ...view(result.row), failure: result.failure });
 });
-app.patch("/documents/:id", async (c) => {
-  const { db, uid } = c.var;
-  const id = c.req.param("id");
-  const row = await findOwned(c, id);
-  if (!row) return c.notFound();
-  const body = await c.req.json<Record<string, unknown>>().catch(() => null);
-  if (!body || typeof body !== "object" || Array.isArray(body))
-    return c.json({ error: "Datos inválidos" }, 400);
-  const data = mapReceipt({ ...row, ...body });
-  const errors = invalid(data);
-  if (body.confirmed === true && errors.length)
-    return c.json({ error: "Revisa los campos marcados", fields: errors }, 422);
-  const duplicateOfId = await duplicate(db, row, data);
-  if (duplicateOfId && body.confirmed === true && body.allowDuplicate !== true)
-    return c.json({ error: "Ya lo tenías registrado", duplicateOfId }, 409);
-  const [saved] = await db
-    .update(d)
-    .set({
-      ...data,
-      duplicateOfId,
-      confirmed: body.confirmed === true,
-      status: "ready",
-      extractionSource: row.extractionSource ?? "manual",
-      wasUserCorrected: true,
-      updatedAt: new Date(),
-    })
-    .where(owned(uid, id))
-    .returning();
-  return saved ? c.json(view(saved)) : c.notFound();
-});
+app.patch(
+  "/documents/:id",
+  validate("json", v.record(v.string(), v.unknown()), "Datos inválidos"),
+  async (c) => {
+    const { db, uid } = c.var;
+    const id = c.req.param("id");
+    const row = await findOwned(c, id);
+    if (!row) return c.notFound();
+    const body = c.req.valid("json");
+    const parsed = v.safeParse(Changes, fromLegacy(body, row));
+    if (!parsed.success) return c.json({ error: "Datos inválidos" }, 400);
+    const changes = parsed.output;
+    const before = receiptOf(row);
+    const data = withoutBadIgv({ ...before, ...changes });
+    const changed = (k: Field) => k in changes && changes[k] !== before[k];
+    // Only what changes is validated: one field can be completed now and another later.
+    const errors = invalid(data).filter(changed);
+    if (errors.length) return c.json({ error: "Revisa los campos marcados", fields: errors }, 422);
+    let { duplicateOfId } = row;
+    if (body.allowDuplicate === true) duplicateOfId = null;
+    else if (changed("issuerRuc") || changed("documentNumber"))
+      duplicateOfId = await duplicate(db, row, data);
+    // App 2.0.0 confirms by hand and expects this warning before saving.
+    if (body.confirmed === true && duplicateOfId)
+      return c.json({ error: "Ya lo tenías registrado", duplicateOfId }, 409);
+    const [saved] = await db
+      .update(d)
+      .set({
+        ...columns(data),
+        duplicateOfId,
+        status: "ready",
+        extractionSource: row.extractionSource ?? "manual",
+        // Measures the AI's errors, so what came from a QR or was typed by hand does not count.
+        wasUserCorrected:
+          row.wasUserCorrected || (row.extractionSource === "ai" && fields.some(changed)),
+        updatedAt: new Date(),
+      })
+      .where(owned(uid, id))
+      .returning();
+    return saved ? c.json(view(saved)) : c.notFound();
+  },
+);
 app.delete("/documents/:id", async (c) => {
   const row = await findOwned(c, c.req.param("id"));
   if (!row) return c.notFound();
@@ -207,12 +239,68 @@ app.delete("/documents/:id", async (c) => {
   await c.var.db.delete(d).where(eq(d.id, row.id));
   return c.body(null, 204);
 });
+const Account = v.object({
+  accountantEmail: v.nullable(Email),
+});
+async function account(c: Context<App>) {
+  const [row] = await c.var.db.select().from(profile).where(eq(profile.userId, c.var.uid));
+  return { accountantEmail: row?.accountantEmail ?? null, plan: row?.plan ?? "free" };
+}
+app.get("/me", async (c) => c.json(await account(c)));
+app.patch("/me", validate("json", Account, "Revisa el correo"), async (c) => {
+  const { accountantEmail } = c.req.valid("json");
+  await c.var.db
+    .insert(profile)
+    .values({ userId: c.var.uid, accountantEmail })
+    .onConflictDoUpdate({ target: profile.userId, set: { accountantEmail } });
+  return c.json(await account(c));
+});
+/** Packages shared with the accountant. It does not prove that the email was sent. */
+app.get("/sends", validMonth, async (c) =>
+  c.json(
+    await c.var.db
+      .select({ sentAt: monthlySends.sentAt })
+      .from(monthlySends)
+      .where(
+        and(eq(monthlySends.userId, c.var.uid), eq(monthlySends.month, c.req.valid("query").month)),
+      )
+      .orderBy(desc(monthlySends.sentAt)),
+  ),
+);
+app.post("/sends", validate("json", Month, "Mes inválido"), async (c) => {
+  const { month } = c.req.valid("json");
+  const [sent] = await c.var.db
+    .insert(monthlySends)
+    .values({ userId: c.var.uid, month })
+    .returning({ sentAt: monthlySends.sentAt });
+  return c.json(sent, 201);
+});
 app.delete("/me", async (c) => {
   const { db, uid } = c.var;
   const rows = await db.select({ key: d.objectKey }).from(d).where(eq(d.userId, uid));
   for (let i = 0; i < rows.length; i += 1000)
     await c.env.FILES.delete(rows.slice(i, i + 1000).map((r) => r.key));
-  await db.delete(user).where(eq(user.id, uid));
+  // Usage moves to a row without an owner, so deleting accounts does not reset the global limit.
+  await db.batch([
+    db
+      .insert(aiUsage)
+      .select(
+        db
+          .select({
+            userId: sql<string>`${ANONYMOUS}`.as("user_id"),
+            month: aiUsage.month,
+            reads: aiUsage.reads,
+          })
+          .from(aiUsage)
+          .where(eq(aiUsage.userId, uid)),
+      )
+      .onConflictDoUpdate({
+        target: [aiUsage.userId, aiUsage.month],
+        set: { reads: sql`${aiUsage.reads} + excluded.reads` },
+      }),
+    db.delete(aiUsage).where(eq(aiUsage.userId, uid)),
+    db.delete(user).where(eq(user.id, uid)),
+  ]);
   return c.body(null, 204);
 });
 const SESSION_COOKIES = new Set(["better-auth.session_token", "better-auth-session_token"]);
@@ -237,6 +325,7 @@ function routeKind(path: string) {
     path === "/documents" ||
     path.startsWith("/documents/") ||
     path === "/exports" ||
+    path === "/sends" ||
     path === "/me"
   )
     return "protected";
@@ -250,5 +339,4 @@ export default {
       return Response.json({ error: "Vuelve a ingresar" }, { status: 401 });
     return app.fetch(request, env, ctx as ExecutionContext);
   },
-  queue,
 };

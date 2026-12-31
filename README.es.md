@@ -16,17 +16,17 @@
 </p>
 
 <p align="center">
-  <img src="demo.svg" width="1000" alt="Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un CSV." /><br>
-  <sub>Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un CSV.</sub>
+  <img src="demo.svg" width="1000" alt="Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un Excel." /><br>
+  <sub>Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un Excel.</sub>
 </p>
 
-La boleta del almuerzo está en tu bolsillo. La factura del proveedor llegó en PDF. Konti las reúne en el mismo mes, lee los datos y te deja corregirlos. Solo entran al paquete los comprobantes que confirmas.
+La boleta del almuerzo está en tu bolsillo. La factura del proveedor, en tu galería. Konti las reúne en el mismo mes, lee los datos y te deja corregirlos. Solo entran al paquete los comprobantes completos.
 
 ## Del comprobante al ZIP
 
-1. **Toma una foto o comparte un archivo.** La app recibe JPG, PNG, WebP y PDF de hasta 10 MiB.
-2. **Revisa los datos.** Un QR válido evita la cola de IA. En los demás casos, Workers AI lee la imagen o el texto del PDF. Si el PDF es un escaneo sin texto, completa los campos a mano. Revisa la moneda y el comercio. El QR omite ambos, así que Konti asume soles y puede reutilizar el nombre de otro comprobante con el mismo RUC.
-3. **Confirma y exporta.** Revisa los posibles duplicados. Elige el mes y comparte el CSV solo o el ZIP con los originales. Si falta un archivo, aparece en `ORIGINALES-AUSENTES.txt`.
+1. **Toma una foto.** También puedes elegir una de la galería. Queda en el teléfono hasta que el servidor la recibe, así que no se pierde si no hay conexión.
+2. **Revisa los datos.** Con un QR válido no hace falta la IA. En los demás casos, Workers AI lee la imagen. Revisa la moneda y el comercio. El QR omite ambos, así que Konti asume soles y puede reutilizar el nombre de otro comprobante con el mismo RUC.
+3. **Exporta.** Completa lo que falte y revisa los posibles duplicados. Comparte el ZIP del mes en curso con el Excel y los originales. Si falta un archivo, aparece en `ORIGINALES-AUSENTES.txt`.
 
 La fecha de emisión determina el mes. Hasta leerla, Konti usa la fecha de captura en Lima. Por eso un comprobante puede cambiar de mes al terminar la lectura.
 
@@ -45,34 +45,55 @@ Completa las variables del Worker. Registra en Google el retorno a `<BETTER_AUTH
 
 ```sh
 pnpm --filter @repo/worker exec cf auth login
-pnpm --filter @repo/worker db:migrate --local
+pnpm --filter @repo/worker db:migrate:local
 pnpm --filter @repo/worker dev
 ```
 
-**Mantén `--local` en la migración. Si lo omites, apuntas a producción.** El Worker usa el puerto 8787 y simula D1, R2 y la cola en local. Las lecturas con IA consumen cuota real de Cloudflare.
+El Worker usa el puerto 8787 y simula D1 y R2 en local. Las lecturas con IA consumen cuota real de Cloudflare.
 
-Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`. Si cambias la recepción de archivos, recompila la app nativa.
+Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`.
 
 `pnpm check` revisa formato, análisis estático, tipos, pruebas y compilaciones. La compilación móvil exporta los paquetes de JavaScript para Android e iOS. Las pruebas del Worker usan una D1 local.
 
 ## Cómo funciona el Worker
 
-[Better Auth](apps/worker/src/index.ts) gestiona Google y Expo bajo `/api/auth`. Las rutas de comprobantes, exportación y cuenta requieren sesión. Drizzle guarda los montos como texto en D1. Evita sumarlos con operaciones de punto flotante en SQLite.
+[Better Auth](apps/worker/src/index.ts) gestiona Google y Expo bajo `/api/auth`. Las rutas de comprobantes, exportación y cuenta requieren sesión. Los montos se guardan en céntimos, como enteros. Que un comprobante esté listo (leído, completo y sin duplicado por resolver) siempre se calcula con las reglas de [`packages/receipt`](packages/receipt/index.ts) y nunca se guarda. Las respuestas incluyen además los campos que espera la app 2.0.0, con los montos como texto.
 
-| Petición                                          | Resultado                                                                                                        |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `POST /documents`                                 | Recibe `file`, `source` y el `qr` opcional en formato multipart                                                  |
-| `GET /documents?month=YYYY-MM`                    | Lista los comprobantes del mes                                                                                   |
-| `GET /documents/:id` o `GET /documents/:id/image` | Devuelve los datos o el original                                                                                 |
-| `PATCH /documents/:id`                            | Corrige campos o confirma con `confirmed: true`. Los posibles duplicados requieren además `allowDuplicate: true` |
-| `POST /documents/:id/retry`                       | Reintenta una lectura fallida. La espera vence a los 15 minutos                                                  |
-| `GET /exports?month=YYYY-MM`                      | [Descarga un ZIP](apps/worker/src/export.ts) o añade `&format=csv` para obtener la tabla                         |
-| `DELETE /documents/:id` o `DELETE /me`            | Elimina un comprobante o la cuenta con sus originales                                                            |
+| Petición                                          | Resultado                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /documents`                                 | Recibe `file` y el `qr` opcional en formato multipart. Lo lee en la misma petición y devuelve `failure` si no pudo |
+| `GET /documents?month=YYYY-MM`                    | Lista los comprobantes de ese mes                                                                                  |
+| `GET /documents/pending`                          | Lista lo que falta resolver en cualquier mes, con los campos que faltan en `missing`                               |
+| `GET /documents/:id` o `GET /documents/:id/image` | Devuelve los datos o el original                                                                                   |
+| `PATCH /documents/:id`                            | Corrige campos. Solo se valida lo que cambia. `allowDuplicate: true` acepta un posible duplicado                   |
+| `POST /documents/:id/retry`                       | Reintenta una lectura fallida, con un `qr` opcional en el JSON                                                     |
+| `GET /exports?month=YYYY-MM`                      | [Descarga un ZIP](apps/worker/src/export.ts) con el Excel y los originales                                         |
+| `GET /sends?month=YYYY-MM` o `POST /sends`        | Lista o registra los paquetes compartidos con el contador                                                          |
+| `GET /me` o `PATCH /me`                           | Consulta el plan y el correo del contador, o cambia el correo                                                      |
+| `DELETE /documents/:id` o `DELETE /me`            | Elimina un comprobante o la cuenta con sus originales                                                              |
 
-Cada usuario tiene 30 subidas o reintentos por minuto. `OCR_MONTHLY_LIMIT` limita las lecturas mensuales con IA entre todos los usuarios. Si se agotan, puedes completar los datos a mano.
+Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_READS_PAID` limitan las lecturas mensuales con IA por usuario y `AI_READS_GLOBAL`, las de todos juntos. Si se agotan, puedes completar los datos a mano.
 
 ## Publicación
 
-Los cambios del Worker en `master` se despliegan en `api.konti.dev` con Cloudflare Workers Builds. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue. Configura los secretos del ejemplo en el Worker y registra `https://api.konti.dev/api/auth/callback/google` en Google.
+GitHub Actions publica todo. Desconecta Cloudflare Workers Builds de `konti-api` para que nada más lo publique.
 
-Para Android define `EXPO_PUBLIC_API_URL=https://api.konti.dev` en EAS. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.
+| Cuándo                     | Qué se publica                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Cada push a `master`       | La API en `konti-api-develop`, con su propia base y archivos ([CI develop](.github/workflows/ci-develop.yml)) |
+| Una etiqueta `v*` o a mano | La API en `api.konti.dev` y la web ([Deploy production](.github/workflows/deploy-production.yml))             |
+
+En producción, las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue.
+
+Configura esto en el repositorio, en **Settings > Environments**. El token de Cloudflare necesita permiso para editar Workers, D1 y R2, y en producción también las rutas de `konti.dev`.
+
+| Entorno      | Secretos                                                                                                              | Variables         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `develop`    | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `BETTER_AUTH_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `BETTER_AUTH_URL` |
+| `production` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                                                                       |                   |
+
+El Worker de producción conserva sus secretos en Cloudflare. Registra en Google `<BETTER_AUTH_URL>/api/auth/callback/google` de cada entorno.
+
+Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci-develop.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `AI read failed`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
+
+Para Android define `EXPO_PUBLIC_API_URL` en cada entorno de EAS: la API de develop en `preview` y `https://api.konti.dev` en `production`. La app se compila a mano. Para un APK de prueba ejecuta `eas build --platform android --profile preview`. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.

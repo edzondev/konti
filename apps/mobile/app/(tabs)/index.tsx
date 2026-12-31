@@ -1,58 +1,201 @@
+import type { DocumentRow } from "@repo/receipt";
 import { router } from "expo-router";
-import { ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useIncomingShare } from "expo-sharing";
-import { useCapture, useMonth, useSelectedMonth, showReceipt } from "../../core/documents";
-import { useProfile } from "../../core/use-profile";
-import { Month } from "../../Month";
-import { Settings } from "../../Profile";
-import { Button, T, Sheet, styles } from "../../ui";
+import { View } from "react-native";
+import { LoadError, Standing, type Action } from "../../components/Notice";
+import { Button, Link, RoundButton } from "../../components/Button";
+import { Card, Row } from "../../components/Card";
+import { Mascot } from "../../components/Mascot";
+import { Screen } from "../../components/Screen";
+import { Skeleton } from "../../components/Skeleton";
+import { SectionTitle, T, Title } from "../../components/Text";
+import { useLastSend, useMonth, useOutbox, usePending, useRetry } from "../../core/documents";
+import { openReceipt } from "../../core/open-receipt";
+import { capital, count, monthName, title, today, whatIsMissing } from "../../format";
 
-function Incoming() {
-  const { resolvedSharedPayloads, clearSharedPayloads, error } = useIncomingShare();
-  const capture = useCapture();
-  const [item] = resolvedSharedPayloads;
-  if (!item && !error) return null;
-  const uri = item?.contentUri;
-  const type = item?.contentMimeType ?? item?.mimeType ?? "";
+function Task({
+  title,
+  text,
+  main,
+  other,
+  busy,
+}: {
+  title: string;
+  text: string;
+  main: Action;
+  other?: Action;
+  busy?: boolean;
+}) {
   return (
-    <Sheet title="Importar comprobante" close={clearSharedPayloads}>
-      <T>{uri ? (item?.originalName ?? "Archivo compartido") : "Comparte una foto o un PDF."}</T>
-      {uri && (
-        <Button
-          disabled={capture.isPending}
-          onPress={() =>
-            capture.mutate(
-              { uri, type, source: "share" },
-              { onSuccess: clearSharedPayloads, onError: clearSharedPayloads },
-            )
-          }
-        >
-          Guardar en Konti
+    <Card className="px-5 pt-5 pb-3.5">
+      <Title size="h3">{title}</Title>
+      <T size="sub" tint="muted" className="mt-[3px]">
+        {text}
+      </T>
+      <View className="mt-3.5 flex-row items-center gap-3.5">
+        <Button small disabled={busy} onPress={main[1]}>
+          {main[0]}
         </Button>
-      )}
-    </Sheet>
+        {other && (
+          <Link disabled={busy} onPress={other[1]}>
+            {other[0]}
+          </Link>
+        )}
+      </View>
+    </Card>
   );
 }
-export default function Comprobantes() {
-  const { profile, save } = useProfile();
-  const { month, change } = useSelectedMonth();
-  const list = useMonth(month);
-  if (profile === null) return <Settings save={save} close={() => save({ tax: "", email: "" })} />;
-  if (list.isPending) return <ActivityIndicator />;
-  if (list.isError) return <Button onPress={() => list.refetch()}>Reintentar carga</Button>;
-  return (
-    <SafeAreaView edges={["top"]} style={styles.page}>
-      <Month
-        month={month}
-        rows={list.data}
-        change={change}
-        scan={() => router.push("/camara")}
-        email={profile?.email ?? ""}
-        open={(r) => showReceipt(r.id)}
+function PendingTask({ row }: { row: DocumentRow }) {
+  const retry = useRetry();
+  if (row.status === "failed")
+    return (
+      <Task
+        title="Una boleta sin leer"
+        text={
+          retry.isError
+            ? "No se pudo reintentar. Revisa tu conexión y prueba otra vez."
+            : "La foto está guardada, pero Konti no pudo leerla."
+        }
+        busy={retry.isPending}
+        main={[
+          retry.isPending ? "Leyendo…" : "Reintentar",
+          () =>
+            retry.mutate(
+              { id: row.id },
+              {
+                onSuccess: ({ id, failure }) => openReceipt({ id, failure: failure ?? undefined }),
+              },
+            ),
+        ]}
+        other={["Llenar a mano", () => openReceipt({ id: row.id, mode: "correct" })]}
       />
-
-      <Incoming />
-    </SafeAreaView>
+    );
+  if (row.missing.length)
+    return (
+      <Task
+        title={`${title(row)}: ${whatIsMissing(row)}`}
+        text="Por completar. Lo demás ya está guardado."
+        main={["Completar", () => openReceipt({ id: row.id })]}
+      />
+    );
+  return (
+    <Task
+      title={`${title(row)}: parece repetida`}
+      text="Coincide con otra que ya tienes. No se suma dos veces."
+      main={["Revisar", () => openReceipt({ id: row.id })]}
+    />
+  );
+}
+function UpToDate({ rows }: { rows: DocumentRow[] }) {
+  const month = monthName();
+  const { data: sentAt } = useLastSend();
+  // If something was added after the last send, it is worth sending again.
+  const sent = !!sentAt && rows.every((row) => row.createdAt <= sentAt);
+  return (
+    <View className="mt-1.5">
+      <View className="-mt-7.5 items-end pr-3.5">
+        <Mascot plain pose="upToDate" size={150} />
+      </View>
+      <Card tone="blue" className="px-5 pt-6 pb-5">
+        <Title tint="light">{capital(month)} está al día</Title>
+        <T tint="sky" className="mt-1">
+          {sent ? `Ya compartiste ${month} con tu contador.` : "Ya puedes enviarlo a tu contador."}
+        </T>
+        {!sent && (
+          <Button tone="light" icon="share" className="mt-5" onPress={() => router.push("/send")}>
+            Enviar a mi contador
+          </Button>
+        )}
+      </Card>
+    </View>
+  );
+}
+function Content() {
+  const pending = usePending();
+  const month = useMonth();
+  const { waiting, rejected, discard } = useOutbox();
+  if (pending.isPending || month.isPending) return <Skeleton />;
+  if (!pending.data || !month.data)
+    return (
+      <LoadError
+        retry={() => {
+          void pending.refetch();
+          void month.refetch();
+        }}
+      />
+    );
+  const ready = month.data.filter((row) => row.ready);
+  const tasks = pending.data.length + (rejected ? 1 : 0);
+  const photos = count(waiting, "foto por subir", "fotos por subir");
+  if (!tasks && !waiting && !ready.length)
+    return (
+      <Standing
+        pose="empty"
+        title={`Toma tu primera boleta de ${monthName()}`}
+        text="Después de pagar, tómale una foto. Konti la lee, la guarda y la deja lista para tu contador."
+      />
+    );
+  return (
+    <>
+      {!!tasks && <SectionTitle>Te toca a ti</SectionTitle>}
+      {rejected && (
+        <Task
+          title="Una foto no se pudo guardar"
+          text="Tiene que ser JPG, PNG o WebP, de hasta 10 MB."
+          main={["Tomar otra", () => router.push("/camera")]}
+          other={["Descartar", () => discard(rejected)]}
+        />
+      )}
+      {pending.data.map((row) => (
+        <PendingTask key={row.id} row={row} />
+      ))}
+      {!tasks && !!waiting && (
+        <Standing
+          pose="toUpload"
+          title={photos}
+          text="Están guardadas en tu celular. Konti las sube cuando abras la app con conexión."
+        />
+      )}
+      {!tasks && !waiting && <UpToDate rows={ready} />}
+      {(!!ready.length || (!!tasks && !!waiting)) && (
+        <>
+          <SectionTitle>Konti se encarga</SectionTitle>
+          <Card>
+            {!!tasks && !!waiting && (
+              <Row
+                first
+                icon="upload"
+                look="blue"
+                title={photos}
+                detail="Al abrir la app con conexión"
+              />
+            )}
+            {!!ready.length && (
+              <Row
+                first={!tasks || !waiting}
+                icon="excel"
+                title={`Excel de ${monthName()} al día`}
+                detail={count(ready.length, "comprobante", "comprobantes")}
+              />
+            )}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+export default function Today() {
+  return (
+    <Screen bar>
+      <View className="flex-row items-center gap-3 pl-1.5">
+        <View className="flex-1">
+          <Title size="h1">Hoy</Title>
+          <T size="sub" tint="muted">
+            {capital(today())}
+          </T>
+        </View>
+        <RoundButton icon="person" label="Perfil" onPress={() => router.push("/profile")} />
+      </View>
+      <Content />
+    </Screen>
   );
 }

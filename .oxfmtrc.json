@@ -8,6 +8,7 @@
     "**/dist/**",
     "konti-v2-mobile.html",
     "pnpm-lock.yaml",
-    "apps/worker/drizzle/meta/**"
+    "apps/worker/drizzle/meta/**",
+    "apps/mobile/uniwind-types.d.ts"
   ]
 }

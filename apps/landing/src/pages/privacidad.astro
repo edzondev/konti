@@ -4,9 +4,9 @@ import LegalProse from "../components/LegalProse.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { fillLegalTokens } from "../lib/legal-entity";
 
-const entry = await getEntry("legal", "privacidad");
+const entry = await getEntry("legal", "privacy");
 if (!entry?.rendered?.html) {
-  throw new Error("Missing content entry: legal/privacidad");
+  throw new Error("Missing content entry: legal/privacy");
 }
 
 const html = fillLegalTokens(entry.rendered.html);
