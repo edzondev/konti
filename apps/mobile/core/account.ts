@@ -5,10 +5,10 @@ import { api } from "../api";
 import { authClient } from "./auth-client";
 import { discardAll } from "./outbox";
 
-// The API's own client ID: Google issues the token for it. It is not a secret.
-GoogleOneTapSignIn.configure({
-  webClientId: "65550562628-ej4r3nf2e76om0kdjs0ihr93u709tkeq.apps.googleusercontent.com",
-});
+// The API's own client ID: Google issues the token for it.
+const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+if (!webClientId) throw new Error("EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is not defined");
+GoogleOneTapSignIn.configure({ webClientId });
 
 type Account = { accountantEmail: string | null };
 const saveEmail = (accountantEmail: string | null) =>

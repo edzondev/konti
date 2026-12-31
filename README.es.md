@@ -54,7 +54,7 @@ pnpm --filter @repo/worker dev
 
 El Worker usa el puerto 8787 y simula D1 y R2 en local. Las lecturas con IA consumen cuota real de Cloudflare.
 
-Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`.
+En `apps/mobile/.env.local` asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` y el mismo valor de `GOOGLE_WEB_CLIENT_ID` a `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`.
 
 `pnpm check` revisa formato, análisis estático, tipos, pruebas y compilaciones. La compilación móvil exporta los paquetes de JavaScript para Android e iOS. Las pruebas del Worker usan una D1 local.
 
@@ -81,8 +81,8 @@ Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_REA
 
 Nada se publica solo: el CI únicamente revisa el código. Para publicar a mano, ejecuta `pnpm --filter @repo/worker deploy:prod` para la API y `pnpm --filter @repo/landing run deploy` para la web. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si una falla, se detiene el despliegue.
 
-La configuración del Worker exige indicar `--mode` (`develop` o `prod`), así que ningún comando publica en producción por accidente. Cada Worker guarda sus secretos en Cloudflare. La app publicada antes de la 2.1.0 inicia sesión en el navegador, así que producción conserva el retorno `https://api.konti.dev/api/auth/callback/google` y `GOOGLE_CLIENT_SECRET`.
+La configuración del Worker exige indicar `--mode` (`dev` o `prod`), así que ningún comando publica en producción por accidente. Sus secretos se guardan en Cloudflare. La app publicada antes de la 2.1.0 inicia sesión en el navegador, así que producción conserva el retorno `https://api.konti.dev/api/auth/callback/google` y `GOOGLE_CLIENT_SECRET`.
 
 Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `AI read failed`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
 
-Para Android define `EXPO_PUBLIC_API_URL=https://api.konti.dev` en el entorno `production` de EAS. El perfil `preview` ya apunta a la API de develop. La app se compila a mano. Para un APK de prueba ejecuta `eas build --platform android --profile preview`. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.
+Para Android define `EXPO_PUBLIC_API_URL=https://api.konti.dev`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` y `NPM_TOKEN_GOOGLE_SIGN_IN` en los entornos `preview` y `production` de EAS. La app se compila a mano. Para un APK de prueba ejecuta `eas build --platform android --profile preview`. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.

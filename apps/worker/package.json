@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev --mode dev",
-    "build": "cf build --mode develop",
+    "build": "cf build --mode prod",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
