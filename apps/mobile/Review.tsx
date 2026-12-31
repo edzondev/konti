@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, View, TextInput, Image, Pressable } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { fields, invalid, type Field, type DocumentRow } from "@repo/receipt";
+import { fields, invalid, type Field, type DocumentRow } from "@repo/receipt/legacy";
 import { api, Duplicate, headers, imageUrl, share } from "./api";
 import { T, Button, Sheet, styles, amber, green, ink, muted, report, money } from "./ui";
 const labels: Record<Field, string> = {

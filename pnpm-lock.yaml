@@ -329,6 +329,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.3)(@neondatabase/serverless@1.2.2)(kysely@0.29.9)
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       hono:
         specifier: 5.0.3
         version: 5.0.3
@@ -351,9 +354,6 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
-      fflate:
-        specifier: ^0.8.4
-        version: 0.8.4
       miniflare:
         specifier: 5.20261216.0
         version: 5.20261216.0(@types/node@26.6.12)

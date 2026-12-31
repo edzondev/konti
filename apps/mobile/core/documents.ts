@@ -6,10 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { Alert } from "react-native";
 import { router } from "expo-router";
-import { monthInLima, type DocumentRow } from "@repo/receipt";
+import type { DocumentRow } from "@repo/receipt/legacy";
 import { api, upload, Duplicate, type Capture } from "../api";
 import { scanFromURLAsync } from "expo-camera";
-import { parseQr } from "@repo/receipt";
+import { monthInLima, parseQr } from "@repo/receipt";
 export function showReceipt(id: string) {
   router.push({ pathname: "/comprobante/[id]", params: { id } });
 }

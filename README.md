@@ -20,13 +20,13 @@
   <sub>Sample month with two confirmed receipts. The ZIP includes both originals and a CSV.</sub>
 </p>
 
-A paper receipt from lunch and a supplier’s PDF belong in the same monthly report. Konti reads Peruvian receipts and invoices, lets you fix the details and includes only the documents you confirm.
+A paper receipt from lunch and a supplier’s PDF belong in the same monthly report. Konti reads Peruvian receipts and invoices, lets you fix the details and includes only complete documents.
 
 ## From receipt to ZIP
 
 1. **Capture or import.** Take a photo or share a JPG, PNG, WebP or PDF up to 10 MiB with the mobile app.
-2. **Check the details.** A valid QR skips the AI queue. Otherwise Workers AI reads the image or the text in the PDF. Enter scanned PDFs without readable text by hand. Check the currency and merchant carefully. The QR omits both, so Konti starts with soles and can reuse a name from an earlier receipt with the same RUC.
-3. **Confirm and export.** Review possible duplicates. Select a month and share the CSV alone or the ZIP with the original files. A missing original appears in `ORIGINALES-AUSENTES.txt`.
+2. **Check the details.** A valid QR skips the AI. Otherwise Workers AI reads the image or the text in the PDF. Enter scanned PDFs without readable text by hand. Check the currency and merchant carefully. The QR omits both, so Konti starts with soles and can reuse a name from an earlier receipt with the same RUC.
+3. **Export.** Complete what is missing and review possible duplicates. Select a month and share the ZIP with an Excel file and the originals. A missing original appears in `ORIGINALES-AUSENTES.txt`.
 
 The issue date determines the month. Until Konti reads it, the app uses the capture date in Lima. A receipt can move to a different month after processing.
 
@@ -49,7 +49,7 @@ pnpm --filter @repo/worker db:migrate --local
 pnpm --filter @repo/worker dev
 ```
 
-**Keep `--local` on the migration command. Omitting it targets production.** The Worker runs on port 8787 and simulates D1, R2 and the queue locally. AI reads still use your Cloudflare quota.
+**Keep `--local` on the migration command. Omitting it targets production.** The Worker runs on port 8787 and simulates D1 and R2 locally. AI reads still use your Cloudflare quota.
 
 Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` to the reachable Worker URL. In a second terminal, run `pnpm --filter @repo/mobile dev`. Rebuild the native client after changing file sharing support.
 
@@ -57,19 +57,22 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` to the reachable Worker UR
 
 ## Inside the Worker
 
-[Better Auth](apps/worker/src/index.ts) handles Google and Expo under `/api/auth`. Document, export and account routes require a session. Drizzle stores decimal amounts as text in D1. Keep exact arithmetic out of SQLite floating-point sums.
+[Better Auth](apps/worker/src/index.ts) handles Google and Expo under `/api/auth`. Document, export and account routes require a session. Amounts are stored as integer cents. Whether a document is ready (read, complete and without an unresolved duplicate) is always calculated with the rules in [`packages/receipt`](packages/receipt/index.ts), never stored. Responses also carry the fields that app 2.0.0 expects, with amounts as text.
 
-| Request                                            | Result                                                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `POST /documents`                                  | Upload `file`, `source` and optional `qr` as multipart data                                       |
-| `GET /documents?month=YYYY-MM`                     | List that month’s documents                                                                       |
-| `GET /documents/:id` or `GET /documents/:id/image` | Read details or retrieve the original                                                             |
-| `PATCH /documents/:id`                             | Correct fields or send `confirmed: true`. Possible duplicates also require `allowDuplicate: true` |
-| `POST /documents/:id/retry`                        | Retry a failed read. A read times out after 15 minutes                                            |
-| `GET /exports?month=YYYY-MM`                       | [Download a ZIP](apps/worker/src/export.ts) or append `&format=csv` for the table                 |
-| `DELETE /documents/:id` or `DELETE /me`            | Delete one document or the account and its originals                                              |
+| Request                                            | Result                                                                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `POST /documents`                                  | Upload `file` and optional `qr` as multipart data. Reads it in the same request and returns `failure` if it could not |
+| `GET /documents?month=YYYY-MM`                     | List that month’s documents                                                                                           |
+| `GET /documents/pending`                           | List what still needs attention in any month, with the `missing` fields                                               |
+| `GET /documents/:id` or `GET /documents/:id/image` | Read details or retrieve the original                                                                                 |
+| `PATCH /documents/:id`                             | Correct fields. Only what changes is validated. `allowDuplicate: true` accepts a possible duplicate                   |
+| `POST /documents/:id/retry`                        | Retry a failed read                                                                                                   |
+| `GET /exports?month=YYYY-MM`                       | [Download a ZIP](apps/worker/src/export.ts) with the Excel file and the originals                                     |
+| `GET /sends?month=YYYY-MM` or `POST /sends`        | List or record the packages shared with the accountant                                                                |
+| `GET /me` or `PATCH /me`                           | Read the plan and the accountant’s email, or change the email                                                         |
+| `DELETE /documents/:id` or `DELETE /me`            | Delete one document or the account and its originals                                                                  |
 
-Uploads and retries share a limit of 30 per minute per user. `OCR_MONTHLY_LIMIT` caps AI reads across all users. When it runs out, you can still enter details manually.
+Uploads and retries share a limit of 30 per minute per user. `AI_READS_FREE` and `AI_READS_PAID` cap monthly AI reads per user and `AI_READS_GLOBAL` caps them across all users. When they run out, you can still enter details manually.
 
 ## Releases
 

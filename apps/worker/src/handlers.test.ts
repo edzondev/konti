@@ -1,9 +1,9 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import worker from "./index";
-import { documents, user } from "./schema";
-import { addDocument, db, env, files, limit, reset, send } from "./testing";
+import { aiUsage, documents, monthlySends, profile, user } from "./schema";
+import { addDocument, db, env, files, limit, reset, run } from "./testing";
 
 const { session } = vi.hoisted(() => ({ session: vi.fn() }));
 vi.mock("./db", async () => {
@@ -119,14 +119,7 @@ it("responde 404 a un identificador mal formado", async () => {
   expect((await patch("foo", {})).status).toBe(404);
 });
 
-it("guarda el archivo y encola solo el identificador", async () => {
-  const res = await upload("uno");
-  const { id } = (await res.json()) as { id: string };
-  expect(res.status).toBe(201);
-  expect(send).toHaveBeenCalledWith(id);
-  expect(files.size).toBe(1);
-});
-it("con QR devuelve el comprobante leído sin pasar por la cola", async () => {
+it("con QR devuelve el comprobante leído sin usar la IA", async () => {
   await addDocument({ userId: "beto", issuerName: "Ajeno" });
   const first = await upload("a", "image/jpeg", QR);
   expect(first.status).toBe(201);
@@ -134,27 +127,29 @@ it("con QR devuelve el comprobante leído sin pasar por la cola", async () => {
     status: "ready",
     extractionSource: "qr",
     documentNumber: "B003-32",
-    totalAmount: "42.00",
+    totalCents: 4200,
+    buyerDoc: "12345678",
     issuerName: null,
+    ready: true,
+    failure: null,
   });
   await addDocument({ issuerName: "Bodega Lima" });
   const second = await upload("b", "image/jpeg", QR.replace("|32|", "|33|"));
   expect(await second.json()).toMatchObject({ issuerName: "Bodega Lima" });
-  expect(send).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
-it("al reintentar un comprobante con QR tampoco usa la cola", async () => {
+it("al reintentar un comprobante con QR tampoco usa la IA", async () => {
   const { id } = await addDocument({ status: "failed", documentNumber: null, qr: QR });
   const res = await request(`/documents/${id}/retry`, "POST");
   expect(await res.json()).toMatchObject({ status: "ready", documentNumber: "B003-32" });
-  expect(send).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
 it("descarta la copia si ya existe el mismo archivo", async () => {
-  const { id } = (await (await upload("uno")).json()) as { id: string };
-  const res = await upload("uno");
+  const { id } = (await (await upload("uno", "image/jpeg", QR)).json()) as { id: string };
+  const res = await upload("uno", "image/jpeg", QR);
   expect(res.status).toBe(409);
   expect(await res.json()).toMatchObject({ existing: { id } });
   expect(files.size).toBe(1);
-  expect(send).toHaveBeenCalledTimes(1);
 });
 it("rechaza formatos no admitidos y subidas por encima del límite", async () => {
   expect((await upload("<html>", "text/html")).status).toBe(400);
@@ -162,83 +157,224 @@ it("rechaza formatos no admitidos y subidas por encima del límite", async () =>
   expect((await upload("dos")).status).toBe(429);
   expect(files.size).toBe(0);
 });
-it("deja el comprobante listo para reintentar si la cola no responde", async () => {
-  send.mockRejectedValueOnce(Error("cola caída"));
-  const { id, status } = (await (await upload("tres")).json()) as { id: string; status: string };
-  expect(status).toBe("failed");
-  const res = await request(`/documents/${id}/retry`, "POST");
-  expect(await res.json()).toMatchObject({ id, status: "pending" });
-  expect(send).toHaveBeenLastCalledWith(id);
+it("lista los pendientes de cualquier mes con lo que les falta", async () => {
+  await addDocument();
+  await addDocument({ userId: "beto", status: "failed" });
+  const original = await addDocument();
+  const at = (n: number) => ({ createdAt: minutesAgo(n) });
+  const copy = await addDocument({ ...at(3), duplicateOfId: original.id });
+  const failed = await addDocument({ ...at(2), status: "failed", issueDate: "2025-03-01" });
+  const incomplete = await addDocument({ ...at(1), totalCents: null, issuerName: null });
+  const rows = (await (await request("/documents/pending")).json()) as { id: string }[];
+  expect(rows.map((r) => r.id)).toEqual([incomplete.id, failed.id, copy.id]);
+  expect(rows[0]).toMatchObject({ missing: ["totalCents"], ready: false });
 });
-it("da por fallida una lectura abandonada y permite reintentarla", async () => {
-  const stuck = await addDocument({ status: "pending", updatedAt: minutesAgo(16) });
-  const fresh = await addDocument({ status: "pending", updatedAt: minutesAgo(5) });
-  expect(await (await request("/documents/" + stuck.id)).json()).toMatchObject({
-    status: "failed",
-  });
-  expect(await (await request("/documents/" + fresh.id)).json()).toMatchObject({
-    status: "pending",
-  });
-  expect((await request(`/documents/${stuck.id}/retry`, "POST")).status).toBe(200);
-  expect(send).toHaveBeenCalledTimes(1);
-  await request(`/documents/${fresh.id}/retry`, "POST");
-  expect(send).toHaveBeenCalledTimes(1);
+it("trata como fallido un comprobante que quedó en la cola anterior", async () => {
+  const { id } = await addDocument({ status: "pending" });
+  expect(await (await request("/documents/" + id)).json()).toMatchObject({ status: "failed" });
 });
 
-it("no confirma datos incompletos", async () => {
-  const { id } = await addDocument({ issuerName: null });
-  const res = await patch(id, { confirmed: true });
+it("completa un dato ahora y otro después", async () => {
+  const { id } = await addDocument({ issuerRuc: null, totalCents: null });
+  const first = await patch(id, { totalCents: 1050 });
+  expect(await first.json()).toMatchObject({
+    totalCents: 1050,
+    missing: ["issuerRuc"],
+    ready: false,
+  });
+  const second = await patch(id, { issuerRuc: "20100070970" });
+  expect(await second.json()).toMatchObject({ totalCents: 1050, missing: [], ready: true });
+});
+it("rechaza un cambio inválido sin tocar lo guardado", async () => {
+  const { id } = await addDocument({ documentNumber: null });
+  const res = await patch(id, { issuerRuc: "20100070971", totalCents: 100 });
   expect(res.status).toBe(422);
-  expect(await res.json()).toMatchObject({ fields: ["issuerName"] });
+  expect(await res.json()).toMatchObject({ fields: ["issuerRuc"] });
+  expect(await find(id)).toMatchObject({ issuerRuc: "20100070970", totalCents: 4500 });
+  expect((await patch(id, { totalCents: null })).status).toBe(422);
+  for (const body of [
+    { totalCents: "10.00" },
+    { totalCents: 1.5 },
+    { issueDate: 5 },
+    { currency: "EUR" },
+  ])
+    expect((await patch(id, body)).status).toBe(400);
 });
-it("conserva la moneda al confirmar", async () => {
-  const { id } = await addDocument({ currencyCode: "USD" });
-  expect((await patch(id, { confirmed: true })).status).toBe(200);
-  expect(await find(id)).toMatchObject({ currencyCode: "USD", confirmed: true });
+it("al llenar a mano una lectura fallida queda listo", async () => {
+  const { id } = await addDocument({
+    status: "failed",
+    extractionSource: null,
+    documentType: "unknown",
+    issuerRuc: null,
+    documentNumber: null,
+    issueDate: null,
+    totalCents: null,
+    igvCents: null,
+  });
+  const res = await patch(id, {
+    documentType: "boleta",
+    issuerRuc: "20100070970",
+    documentNumber: "b001-9",
+    issueDate: "2026-01-05",
+    totalCents: 990,
+    buyerDoc: "12345678",
+  });
+  expect(await res.json()).toMatchObject({
+    ready: true,
+    documentNumber: "B001-9",
+    extractionSource: "manual",
+  });
+  expect(await find(id)).toMatchObject({ wasUserCorrected: false });
 });
-it("advierte del duplicado en la copia, no en el original", async () => {
-  const original = await addDocument({ documentNumber: "B001-7", createdAt: minutesAgo(10) });
-  const copy = await addDocument({ documentNumber: "b001-0007" });
-  expect((await patch(original.id, { confirmed: true })).status).toBe(200);
-  const res = await patch(copy.id, { confirmed: true });
-  expect(res.status).toBe(409);
-  expect(await res.json()).toMatchObject({ duplicateOfId: original.id });
-  expect((await patch(copy.id, { confirmed: true, allowDuplicate: true })).status).toBe(200);
+it("solo marca corregido lo que cambia respecto de la IA", async () => {
+  const { id } = await addDocument({ extractionSource: "ai" });
+  await patch(id, { totalCents: 4500 });
+  expect(await find(id)).toMatchObject({ wasUserCorrected: false });
+  await patch(id, { totalCents: 4600 });
+  expect(await find(id)).toMatchObject({ wasUserCorrected: true });
+  const qr = await addDocument({ extractionSource: "qr" });
+  await patch(qr.id, { issuerName: "Otro" });
+  expect(await find(qr.id)).toMatchObject({ wasUserCorrected: false });
 });
-it("advierte si se corrige el número y coincide con uno ya confirmado", async () => {
-  const older = await addDocument({ createdAt: minutesAgo(10) });
-  await addDocument({ documentNumber: "B001-900", confirmed: true });
-  expect((await patch(older.id, { documentNumber: "B001-900", confirmed: true })).status).toBe(409);
+it("vacía el IGV que supera el total en la boleta y lo pide en la factura", async () => {
+  const boleta = await addDocument({ igvCents: 700 });
+  expect(await (await patch(boleta.id, { totalCents: 600 })).json()).toMatchObject({
+    igvCents: null,
+    ready: true,
+  });
+  const factura = await addDocument({
+    documentType: "factura",
+    buyerDoc: "10412345679",
+    igvCents: 700,
+  });
+  expect(await (await patch(factura.id, { totalCents: 600 })).json()).toMatchObject({
+    igvCents: 700,
+    missing: ["igvCents"],
+  });
+});
+it("busca duplicados al llenar o cambiar el RUC o el número, y no al corregir otro dato", async () => {
+  const original = await addDocument({ documentNumber: "B001-0900" });
+  const other = await addDocument({ documentNumber: null });
+  const res = await patch(other.id, { documentNumber: "b001-900" });
+  expect(await res.json()).toMatchObject({ duplicateOfId: original.id, ready: false });
+  const accepted = await patch(other.id, { allowDuplicate: true });
+  expect(await accepted.json()).toMatchObject({ duplicateOfId: null, ready: true });
+  expect(await (await patch(other.id, { totalCents: 100 })).json()).toMatchObject({ ready: true });
+});
+it("no marca al original como copia de su copia", async () => {
+  const original = await addDocument({ documentNumber: "B001-8" });
+  await addDocument({ documentNumber: "B001-8", duplicateOfId: original.id });
+  const res = await patch(original.id, { documentNumber: "B001-08" });
+  expect(await res.json()).toMatchObject({ duplicateOfId: null, ready: true });
+});
+
+describe("app 2.0.0", () => {
+  /** Como su pantalla de revisión: devuelve el comprobante completo con lo que cambió. */
+  async function save(id: string, change: object) {
+    const row = (await (await request("/documents/" + id)).json()) as Record<string, unknown>;
+    // La 2.0.0 no conoce los campos nuevos, pero los reenvía tal como llegaron.
+    return patch(id, { ...row, confirmed: true, allowDuplicate: false, ...change });
+  }
+  it("recibe montos como texto y confirmed calculado", async () => {
+    const { id } = await addDocument({ buyerDoc: "12345678", totalCents: 123407 });
+    expect(await (await request("/documents/" + id)).json()).toMatchObject({
+      status: "ready",
+      confirmed: true,
+      issuerTaxId: "20100070970",
+      clientTaxId: null,
+      currencyCode: "PEN",
+      totalAmount: "1234.07",
+      igvAmount: "0.00",
+    });
+  });
+  it("guarda su corrección sin borrar el DNI que no conoce", async () => {
+    const { id } = await addDocument({ buyerDoc: "12345678", currency: "USD" });
+    expect((await save(id, { totalAmount: "10.5", clientTaxId: null })).status).toBe(200);
+    expect(await find(id)).toMatchObject({
+      totalCents: 1050,
+      totalAmount: "10.50",
+      buyerDoc: "12345678",
+      currency: "USD",
+    });
+  });
+  it("avisa del duplicado antes de guardar y lo acepta", async () => {
+    await addDocument({ documentNumber: "B001-900" });
+    const { id } = await addDocument({ documentNumber: "B001-1" });
+    expect((await save(id, { documentNumber: "B001-900" })).status).toBe(409);
+    expect(await find(id)).toMatchObject({ documentNumber: "B001-1" });
+    const res = await save(id, { documentNumber: "B001-900", allowDuplicate: true });
+    expect(await res.json()).toMatchObject({ confirmed: true });
+  });
 });
 
 it("evita generar un paquete vacío", async () => {
-  await addDocument();
+  await addDocument({ status: "failed" });
   expect((await request("/exports?month=2026-01")).status).toBe(409);
 });
-it("entrega un ZIP legible con el CSV y los originales confirmados", async () => {
-  const row = await addDocument({ confirmed: true });
-  await addDocument({ issuerName: "Ignorar" });
+it("entrega un ZIP con el Excel y los originales listos", async () => {
+  const row = await addDocument({ issuerName: null });
+  await addDocument({ issuerName: "Ignorar", totalCents: null });
   const res = await request("/exports?month=2026-01");
   const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
   expect(Object.keys(zip)).toHaveLength(2);
-  expect(strFromU8(zip["2026-01.csv"]!)).not.toContain("Ignorar");
+  const sheet = strFromU8(unzipSync(zip["2026-01.xlsx"]!)["xl/worksheets/sheet1.xml"]!);
+  expect(sheet).toContain(row.documentNumber);
+  expect(sheet).not.toContain("Ignorar");
   const name = `2026-01-01_20100070970_${row.documentNumber}_${row.id}.jpg`;
   expect(strFromU8(zip[name]!)).toBe(row.objectKey);
 });
 it("si falta un original, el ZIP sigue siendo legible y lo indica", async () => {
-  const lost = await addDocument({ confirmed: true });
-  await addDocument({ confirmed: true });
+  const lost = await addDocument();
+  await addDocument();
   files.delete(lost.objectKey);
   const res = await request("/exports?month=2026-01");
   const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
   expect(Object.keys(zip)).toHaveLength(3);
   expect(strFromU8(zip["ORIGINALES-AUSENTES.txt"]!)).toContain(lost.id);
 });
+it("guarda el correo del contador por usuario", async () => {
+  expect(await (await request("/me")).json()).toEqual({ accountantEmail: null, plan: "free" });
+  const save = (accountantEmail: unknown) =>
+    request("/me", "PATCH", JSON.stringify({ accountantEmail }));
+  expect((await save("no es correo")).status).toBe(400);
+  expect(await (await save(" conta@x.pe ")).json()).toEqual({
+    accountantEmail: "conta@x.pe",
+    plan: "free",
+  });
+  expect(await (await save(null)).json()).toMatchObject({ accountantEmail: null });
+  as("beto");
+  expect(await (await request("/me")).json()).toMatchObject({ accountantEmail: null });
+});
+it("registra cada envío del mes", async () => {
+  const send = (month: string) => request("/sends", "POST", JSON.stringify({ month }));
+  expect((await send("2026-13")).status).toBe(400);
+  expect((await send("2026-01")).status).toBe(201);
+  expect((await send("2026-01")).status).toBe(201);
+  expect(await (await request("/sends?month=2026-01")).json()).toHaveLength(2);
+  as("beto");
+  expect(await (await request("/sends?month=2026-01")).json()).toEqual([]);
+});
 it("elimina la cuenta con sus archivos sin tocar los de otros", async () => {
   await addDocument();
   const other = await addDocument({ userId: "beto" });
+  await db.insert(profile).values({ userId: "ana", accountantEmail: "conta@x.pe" });
+  await db.insert(monthlySends).values({ userId: "ana", month: "2026-01" });
+  await db.insert(aiUsage).values([
+    { userId: "anonimo", month: "2026-01", reads: 3 },
+    { userId: "ana", month: "2026-01", reads: 2 },
+    { userId: "ana", month: "2026-02", reads: 1 },
+    { userId: "beto", month: "2026-01", reads: 7 },
+  ]);
   expect((await request("/me", "DELETE")).status).toBe(204);
   expect([...files.keys()]).toEqual([other.objectKey]);
   expect((await db.select().from(user)).map((u) => u.id)).toEqual(["beto"]);
   expect(await db.select().from(documents)).toHaveLength(1);
+  expect(await db.select().from(profile)).toEqual([]);
+  expect(await db.select().from(monthlySends)).toEqual([]);
+  // Su consumo sigue contando para el tope global, sin su identificador.
+  expect(await db.select().from(aiUsage).orderBy(aiUsage.userId, aiUsage.month)).toEqual([
+    { userId: "anonimo", month: "2026-01", reads: 5 },
+    { userId: "anonimo", month: "2026-02", reads: 1 },
+    { userId: "beto", month: "2026-01", reads: 7 },
+  ]);
 });

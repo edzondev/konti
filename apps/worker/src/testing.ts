@@ -3,7 +3,7 @@ import { migrate } from "drizzle-orm/d1/migrator";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, vi } from "vitest";
 import type { Env } from "./db";
-import { documents, ocrUsage, user } from "./schema";
+import { aiUsage, documents, user } from "./schema";
 
 /** D1 local con las migraciones reales, para probar las consultas tal como se ejecutan. */
 const miniflare = new Miniflare(
@@ -19,14 +19,14 @@ export const db = drizzle(d1);
 await migrate(db, { migrationsFolder: "drizzle" });
 
 const files = new Map<string, { bytes: ArrayBuffer; qr?: string }>();
-export const send = vi.fn();
 export const limit = vi.fn();
 export const run = vi.fn();
 export const toMarkdown = vi.fn();
 export const env = {
-  OCR_MONTHLY_LIMIT: "2",
+  AI_READS_FREE: "2",
+  AI_READS_PAID: "4",
+  AI_READS_GLOBAL: "5",
   AI: { run, toMarkdown },
-  OCR: { send },
   UPLOADS: { limit },
   FILES: {
     async put(key: string, bytes: ArrayBuffer, options?: R2PutOptions) {
@@ -34,11 +34,8 @@ export const env = {
     },
     async get(key: string) {
       const file = files.get(key);
-      return file ? new Response(file.bytes) : null;
-    },
-    async head(key: string) {
-      const file = files.get(key);
-      return file ? { customMetadata: { qr: file.qr } } : null;
+      if (!file) return null;
+      return Object.assign(new Response(file.bytes), { customMetadata: { qr: file.qr } });
     },
     async delete(keys: string | string[]) {
       for (const key of [keys].flat()) files.delete(key);
@@ -52,7 +49,7 @@ export async function reset() {
   limit.mockResolvedValue({ success: true });
   files.clear();
   await db.delete(user);
-  await db.delete(ocrUsage);
+  await db.delete(aiUsage);
   await db
     .insert(user)
     .values(["ana", "beto"].map((id) => ({ id, name: id, email: id + "@x.pe" })));
@@ -78,12 +75,12 @@ export async function addDocument({ qr, ...values }: NewDocument = {}) {
       source: "camera",
       documentType: "boleta",
       issuerName: "Comercio",
-      issuerTaxId: "20100070970",
+      issuerRuc: "20100070970",
       documentNumber: "B001-" + counter,
       issueDate: "2026-01-01",
-      currencyCode: "PEN",
-      totalAmount: "45.00",
-      igvAmount: "0.00",
+      currency: "PEN",
+      totalCents: 4500,
+      igvCents: 0,
       ...values,
     })
     .returning();

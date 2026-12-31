@@ -20,13 +20,13 @@
   <sub>Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un CSV.</sub>
 </p>
 
-La boleta del almuerzo está en tu bolsillo. La factura del proveedor llegó en PDF. Konti las reúne en el mismo mes, lee los datos y te deja corregirlos. Solo entran al paquete los comprobantes que confirmas.
+La boleta del almuerzo está en tu bolsillo. La factura del proveedor llegó en PDF. Konti las reúne en el mismo mes, lee los datos y te deja corregirlos. Solo entran al paquete los comprobantes completos.
 
 ## Del comprobante al ZIP
 
 1. **Toma una foto o comparte un archivo.** La app recibe JPG, PNG, WebP y PDF de hasta 10 MiB.
-2. **Revisa los datos.** Un QR válido evita la cola de IA. En los demás casos, Workers AI lee la imagen o el texto del PDF. Si el PDF es un escaneo sin texto, completa los campos a mano. Revisa la moneda y el comercio. El QR omite ambos, así que Konti asume soles y puede reutilizar el nombre de otro comprobante con el mismo RUC.
-3. **Confirma y exporta.** Revisa los posibles duplicados. Elige el mes y comparte el CSV solo o el ZIP con los originales. Si falta un archivo, aparece en `ORIGINALES-AUSENTES.txt`.
+2. **Revisa los datos.** Con un QR válido no hace falta la IA. En los demás casos, Workers AI lee la imagen o el texto del PDF. Si el PDF es un escaneo sin texto, completa los campos a mano. Revisa la moneda y el comercio. El QR omite ambos, así que Konti asume soles y puede reutilizar el nombre de otro comprobante con el mismo RUC.
+3. **Exporta.** Completa lo que falte y revisa los posibles duplicados. Elige el mes y comparte el ZIP con el Excel y los originales. Si falta un archivo, aparece en `ORIGINALES-AUSENTES.txt`.
 
 La fecha de emisión determina el mes. Hasta leerla, Konti usa la fecha de captura en Lima. Por eso un comprobante puede cambiar de mes al terminar la lectura.
 
@@ -49,7 +49,7 @@ pnpm --filter @repo/worker db:migrate --local
 pnpm --filter @repo/worker dev
 ```
 
-**Mantén `--local` en la migración. Si lo omites, apuntas a producción.** El Worker usa el puerto 8787 y simula D1, R2 y la cola en local. Las lecturas con IA consumen cuota real de Cloudflare.
+**Mantén `--local` en la migración. Si lo omites, apuntas a producción.** El Worker usa el puerto 8787 y simula D1 y R2 en local. Las lecturas con IA consumen cuota real de Cloudflare.
 
 Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`. Si cambias la recepción de archivos, recompila la app nativa.
 
@@ -57,19 +57,22 @@ Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.
 
 ## Cómo funciona el Worker
 
-[Better Auth](apps/worker/src/index.ts) gestiona Google y Expo bajo `/api/auth`. Las rutas de comprobantes, exportación y cuenta requieren sesión. Drizzle guarda los montos como texto en D1. Evita sumarlos con operaciones de punto flotante en SQLite.
+[Better Auth](apps/worker/src/index.ts) gestiona Google y Expo bajo `/api/auth`. Las rutas de comprobantes, exportación y cuenta requieren sesión. Los montos se guardan en céntimos, como enteros. Que un comprobante esté listo (leído, completo y sin duplicado por resolver) siempre se calcula con las reglas de [`packages/receipt`](packages/receipt/index.ts) y nunca se guarda. Las respuestas incluyen además los campos que espera la app 2.0.0, con los montos como texto.
 
-| Petición                                          | Resultado                                                                                                        |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `POST /documents`                                 | Recibe `file`, `source` y el `qr` opcional en formato multipart                                                  |
-| `GET /documents?month=YYYY-MM`                    | Lista los comprobantes del mes                                                                                   |
-| `GET /documents/:id` o `GET /documents/:id/image` | Devuelve los datos o el original                                                                                 |
-| `PATCH /documents/:id`                            | Corrige campos o confirma con `confirmed: true`. Los posibles duplicados requieren además `allowDuplicate: true` |
-| `POST /documents/:id/retry`                       | Reintenta una lectura fallida. La espera vence a los 15 minutos                                                  |
-| `GET /exports?month=YYYY-MM`                      | [Descarga un ZIP](apps/worker/src/export.ts) o añade `&format=csv` para obtener la tabla                         |
-| `DELETE /documents/:id` o `DELETE /me`            | Elimina un comprobante o la cuenta con sus originales                                                            |
+| Petición                                          | Resultado                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /documents`                                 | Recibe `file` y el `qr` opcional en formato multipart. Lo lee en la misma petición y devuelve `failure` si no pudo |
+| `GET /documents?month=YYYY-MM`                    | Lista los comprobantes de ese mes                                                                                  |
+| `GET /documents/pending`                          | Lista lo que falta resolver en cualquier mes, con los campos que faltan en `missing`                               |
+| `GET /documents/:id` o `GET /documents/:id/image` | Devuelve los datos o el original                                                                                   |
+| `PATCH /documents/:id`                            | Corrige campos. Solo se valida lo que cambia. `allowDuplicate: true` acepta un posible duplicado                   |
+| `POST /documents/:id/retry`                       | Reintenta una lectura fallida                                                                                      |
+| `GET /exports?month=YYYY-MM`                      | [Descarga un ZIP](apps/worker/src/export.ts) con el Excel y los originales                                         |
+| `GET /sends?month=YYYY-MM` o `POST /sends`        | Lista o registra los paquetes compartidos con el contador                                                          |
+| `GET /me` o `PATCH /me`                           | Consulta el plan y el correo del contador, o cambia el correo                                                      |
+| `DELETE /documents/:id` o `DELETE /me`            | Elimina un comprobante o la cuenta con sus originales                                                              |
 
-Cada usuario tiene 30 subidas o reintentos por minuto. `OCR_MONTHLY_LIMIT` limita las lecturas mensuales con IA entre todos los usuarios. Si se agotan, puedes completar los datos a mano.
+Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_READS_PAID` limitan las lecturas mensuales con IA por usuario y `AI_READS_GLOBAL`, las de todos juntos. Si se agotan, puedes completar los datos a mano.
 
 ## Publicación
 

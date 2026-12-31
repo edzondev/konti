@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Pressable, FlatList } from "react-native";
 import { Check, ChevronLeft, ChevronRight, Camera } from "lucide-react-native";
-import type { DocumentRow } from "@repo/receipt";
+import type { DocumentRow } from "@repo/receipt/legacy";
 import { share } from "./api";
 import { T, styles, Button, Sheet, green, amber, muted, money, report } from "./ui";
 

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DocumentRow } from "@repo/receipt";
+import type { DocumentRow } from "@repo/receipt/legacy";
 import { useProfile } from "../../core/use-profile";
 import { useSelectedMonth } from "../../core/documents";
 import { api } from "../../api";

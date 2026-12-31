@@ -1,4 +1,4 @@
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
 
 export default defineConfig({
   worker: {
@@ -8,24 +8,17 @@ export default defineConfig({
     entrypoint: "src/index.ts",
     domains: ["api.konti.dev"],
     observability: { enabled: true, logs: { headSamplingRate: 0.1 } },
-    triggers: [
-      triggers.queue({
-        // Cada foto se lee por separado, hasta 10 a la vez entre todos los usuarios.
-        maxBatchSize: 1,
-        maxConcurrency: 10,
-        maxRetries: 4,
-        name: "konti-ocr",
-        retryDelay: 30,
-      }),
-    ],
     env: {
       GOOGLE_WEB_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       // No es confidencial, pero en local .dev.vars solo sustituye a los secretos.
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
-      // Tope de lecturas con IA por mes entre todos los usuarios.
-      OCR_MONTHLY_LIMIT: bindings.text("1000"),
+      // Lecturas con IA por mes: por usuario según su plan y entre todos. Los topes por plan son
+      // provisionales hasta tener datos reales de uso (ADR 0003).
+      AI_READS_FREE: bindings.text("100"),
+      AI_READS_PAID: bindings.text("500"),
+      AI_READS_GLOBAL: bindings.text("1000"),
       AI: bindings.ai(),
       DB: bindings.d1({
         id: "f5822460-a9ee-4e2d-a911-58dbc7e418a8",
@@ -33,9 +26,6 @@ export default defineConfig({
       }),
       FILES: bindings.r2({
         name: "app-konti",
-      }),
-      OCR: bindings.queue({
-        name: "konti-ocr",
       }),
       UPLOADS: bindings.rateLimit({
         namespace: "1001",

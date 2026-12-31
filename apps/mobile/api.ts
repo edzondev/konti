@@ -1,7 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
 import { authClient } from "./core/auth-client";
-import type { DocumentRow } from "@repo/receipt";
+import type { DocumentRow } from "@repo/receipt/legacy";
 const base = process.env.EXPO_PUBLIC_API_URL;
 export async function headers() {
   return { Cookie: await authClient.getCookie() };
