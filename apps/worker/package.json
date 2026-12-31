@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
-    "build": "cf build",
+    "dev": "cf dev --mode dev",
+    "build": "cf build --mode develop",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "cf d1 migrations apply f5822460-a9ee-4e2d-a911-58dbc7e418a8 --dir drizzle",
-    "deploy": "cf deploy"
+    "db:migrate:local": "cf d1 migrations apply 7071e577-d93e-4a77-ad40-b64d0de58fc1 --dir drizzle --mode dev --local",
+    "deploy:prod": "cf d1 migrations apply f5822460-a9ee-4e2d-a911-58dbc7e418a8 --dir drizzle --mode prod && cf deploy --mode prod"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.31",

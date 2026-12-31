@@ -45,11 +45,11 @@ Completa las variables del Worker. Registra en Google el retorno a `<BETTER_AUTH
 
 ```sh
 pnpm --filter @repo/worker exec cf auth login
-pnpm --filter @repo/worker db:migrate --local
+pnpm --filter @repo/worker db:migrate:local
 pnpm --filter @repo/worker dev
 ```
 
-**Mantén `--local` en la migración. Si lo omites, apuntas a producción.** El Worker usa el puerto 8787 y simula D1 y R2 en local. Las lecturas con IA consumen cuota real de Cloudflare.
+El Worker usa el puerto 8787 y simula D1 y R2 en local. Las lecturas con IA consumen cuota real de Cloudflare.
 
 Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`.
 
@@ -76,8 +76,24 @@ Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_REA
 
 ## Publicación
 
-Los cambios del Worker en `master` se despliegan en `api.konti.dev` con Cloudflare Workers Builds. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue. Después de cada fusión, comprueba en **Workers & Pages > konti-api > Deployments** que la versión nueva quedó activa. Configura los secretos del ejemplo en el Worker y registra `https://api.konti.dev/api/auth/callback/google` en Google.
+GitHub Actions publica todo. Desconecta Cloudflare Workers Builds de `konti-api` para que nada más lo publique.
 
-Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `AI read failed`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
+| Cuándo                     | Qué se publica                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Cada push a `master`       | La API en `konti-api-develop`, con su propia base y archivos ([CI develop](.github/workflows/ci-develop.yml)) |
+| Una etiqueta `v*` o a mano | La API en `api.konti.dev` y la web ([Deploy production](.github/workflows/deploy-production.yml))             |
 
-Para Android define `EXPO_PUBLIC_API_URL=https://api.konti.dev` en EAS. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.
+En producción, las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue.
+
+Configura esto en el repositorio, en **Settings > Environments**. El token de Cloudflare necesita permiso para editar Workers, D1 y R2, y en producción también las rutas de `konti.dev`.
+
+| Entorno      | Secretos                                                                                                              | Variables         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `develop`    | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `BETTER_AUTH_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `BETTER_AUTH_URL` |
+| `production` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                                                                       |                   |
+
+El Worker de producción conserva sus secretos en Cloudflare. Registra en Google `<BETTER_AUTH_URL>/api/auth/callback/google` de cada entorno.
+
+Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci-develop.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `AI read failed`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
+
+Para Android define `EXPO_PUBLIC_API_URL` en cada entorno de EAS: la API de develop en `preview` y `https://api.konti.dev` en `production`. La app se compila a mano. Para un APK de prueba ejecuta `eas build --platform android --profile preview`. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.

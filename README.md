@@ -45,11 +45,11 @@ Set the Worker variables. Register the Google callback at `<BETTER_AUTH_URL>/api
 
 ```sh
 pnpm --filter @repo/worker exec cf auth login
-pnpm --filter @repo/worker db:migrate --local
+pnpm --filter @repo/worker db:migrate:local
 pnpm --filter @repo/worker dev
 ```
 
-**Keep `--local` on the migration command. Omitting it targets production.** The Worker runs on port 8787 and simulates D1 and R2 locally. AI reads still use your Cloudflare quota.
+The Worker runs on port 8787 and simulates D1 and R2 locally. AI reads still use your Cloudflare quota.
 
 Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` to the reachable Worker URL. In a second terminal, run `pnpm --filter @repo/mobile dev`.
 
@@ -76,8 +76,24 @@ Uploads and retries share a limit of 30 per minute per user. `AI_READS_FREE` and
 
 ## Releases
 
-Worker changes on `master` deploy to `api.konti.dev` through Cloudflare Workers Builds. D1 migrations run before the new code and must work with the running version. A failed migration stops deployment. After each merge, check in **Workers & Pages > konti-api > Deployments** that the new version is active. Configure the secrets from the example in the Worker settings and register `https://api.konti.dev/api/auth/callback/google` with Google.
+GitHub Actions deploys everything. Disconnect Cloudflare Workers Builds from `konti-api` so nothing else publishes it.
 
-Every pull request runs lint, format, type and test checks in [CI](.github/workflows/ci.yml). Workers Logs records every request. Failed AI reads are logged as `AI read failed`. Create the alerts under **Observability > Alerts** in Cloudflare, one for the Worker's error rate and one for that message.
+| When                      | What deploys                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Push to `master`          | The API to `konti-api-develop`, with its own database and files ([CI develop](.github/workflows/ci-develop.yml)) |
+| `v*` tag or a run by hand | The API to `api.konti.dev` and the website ([Deploy production](.github/workflows/deploy-production.yml))        |
 
-For Android, set `EXPO_PUBLIC_API_URL=https://api.konti.dev` in EAS. From `apps/mobile` use `eas build --platform android --profile production` and `eas workflow:run submit-android.yml` for the closed Google Play test. Use `eas workflow:run update-android.yml` for compatible JavaScript-only changes without a version bump.
+In production, D1 migrations run before the new code and must work with the running version. A failed migration stops the deployment.
+
+Set these in the repository, under **Settings > Environments**. The API token needs permission to edit Workers, D1 and R2, and routes for `konti.dev` in production.
+
+| Environment  | Secrets                                                                                                               | Variables         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `develop`    | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `BETTER_AUTH_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `BETTER_AUTH_URL` |
+| `production` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                                                                       |                   |
+
+The production Worker keeps its own secrets in Cloudflare. Register `<BETTER_AUTH_URL>/api/auth/callback/google` with Google for each environment.
+
+Every pull request runs lint, format, type and test checks in [CI](.github/workflows/ci-develop.yml). Workers Logs records every request. Failed AI reads are logged as `AI read failed`. Create the alerts under **Observability > Alerts** in Cloudflare, one for the Worker's error rate and one for that message.
+
+For Android, set `EXPO_PUBLIC_API_URL` in each EAS environment: the develop API in `preview` and `https://api.konti.dev` in `production`. App builds are started by hand. For a test APK, run `eas build --platform android --profile preview`. From `apps/mobile` use `eas build --platform android --profile production` and `eas workflow:run submit-android.yml` for the closed Google Play test. Use `eas workflow:run update-android.yml` for compatible JavaScript-only changes without a version bump.
