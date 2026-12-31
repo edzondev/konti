@@ -46,12 +46,14 @@ export function useSaveEmail() {
 export async function signIn() {
   const google = await GoogleOneTapSignIn.authenticate();
   if (google.isCancelled) return;
-  const token = google.user?.idToken;
-  if (!token) throw google.error ?? Error("Google returned no ID token");
-  const { error } = await authClient.signIn.social({ provider: "google", idToken: { token } });
+  if (google.error) throw google.error;
+  const { error } = await authClient.signIn.social({
+    provider: "google",
+    idToken: { token: google.user.idToken },
+  });
   if (error) throw Error(error.message);
 }
-/** Also leaves Google, so the next sign-in asks which account to use. */
+/** Also leaves Google, so the next sign-in asks instead of entering on its own. */
 export async function signOut() {
   await authClient.signOut();
   await GoogleOneTapSignIn.signOut();

@@ -12,6 +12,7 @@
   "dependencies": {
     "@better-auth/expo": "1.7.31",
     "@expo/ui": "58.2.1",
+    "@react-native-google-signin/google-signin": "27.0.0",
     "@repo/receipt": "workspace:*",
     "@tanstack/react-form": "1.33.6",
     "@tanstack/react-query": "5.108.9",
