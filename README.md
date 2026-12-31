@@ -76,24 +76,10 @@ Uploads and retries share a limit of 30 per minute per user. `AI_READS_FREE` and
 
 ## Releases
 
-GitHub Actions deploys everything. Disconnect Cloudflare Workers Builds from `konti-api` so nothing else publishes it.
+Nothing deploys automatically: CI only checks the code. To publish by hand, run `pnpm --filter @repo/worker deploy:prod` for the API and `pnpm --filter @repo/landing run deploy` for the website. D1 migrations run before the new code and must work with the running version. If one fails, the deployment stops.
 
-| When                      | What deploys                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Push to `master`          | The API to `konti-api-develop`, with its own database and files ([CI develop](.github/workflows/ci-develop.yml)) |
-| `v*` tag or a run by hand | The API to `api.konti.dev` and the website ([Deploy production](.github/workflows/deploy-production.yml))        |
+The Worker configuration needs an explicit `--mode` (`develop` or `prod`), so no command publishes to production by accident. Each Worker keeps its own secrets in Cloudflare. Register `<BETTER_AUTH_URL>/api/auth/callback/google` with Google for each one.
 
-In production, D1 migrations run before the new code and must work with the running version. A failed migration stops the deployment.
+Every pull request runs lint, format, type and test checks in [CI](.github/workflows/ci.yml). Workers Logs records every request. Failed AI reads are logged as `AI read failed`. Create the alerts under **Observability > Alerts** in Cloudflare, one for the Worker's error rate and one for that message.
 
-Set these in the repository, under **Settings > Environments**. The API token needs permission to edit Workers, D1 and R2, and routes for `konti.dev` in production.
-
-| Environment  | Secrets                                                                                                               | Variables         |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `develop`    | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `BETTER_AUTH_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `BETTER_AUTH_URL` |
-| `production` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                                                                       |                   |
-
-The production Worker keeps its own secrets in Cloudflare. Register `<BETTER_AUTH_URL>/api/auth/callback/google` with Google for each environment.
-
-Every pull request runs lint, format, type and test checks in [CI](.github/workflows/ci-develop.yml). Workers Logs records every request. Failed AI reads are logged as `AI read failed`. Create the alerts under **Observability > Alerts** in Cloudflare, one for the Worker's error rate and one for that message.
-
-For Android, set `EXPO_PUBLIC_API_URL` in each EAS environment: the develop API in `preview` and `https://api.konti.dev` in `production`. App builds are started by hand. For a test APK, run `eas build --platform android --profile preview`. From `apps/mobile` use `eas build --platform android --profile production` and `eas workflow:run submit-android.yml` for the closed Google Play test. Use `eas workflow:run update-android.yml` for compatible JavaScript-only changes without a version bump.
+For Android, set `EXPO_PUBLIC_API_URL=https://api.konti.dev` in the EAS `production` environment. The `preview` profile already points to the develop API. App builds are started by hand. For a test APK, run `eas build --platform android --profile preview`. From `apps/mobile` use `eas build --platform android --profile production` and `eas workflow:run submit-android.yml` for the closed Google Play test. Use `eas workflow:run update-android.yml` for compatible JavaScript-only changes without a version bump.
