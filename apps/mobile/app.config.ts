@@ -1,6 +1,5 @@
 import type { ExpoConfig } from "expo/config";
 const projectId = "2a4640e5-ff57-4106-b9d0-2623bfea9d16";
-const mimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const config: ExpoConfig = {
   name: "Konti",
   slug: "app-konti",
@@ -13,7 +12,7 @@ const config: ExpoConfig = {
   android: {
     package: "com.konti.app",
     adaptiveIcon: {
-      backgroundColor: "#F4F6F5",
+      backgroundColor: "#EEF1F8",
       foregroundImage: "./assets/images/konti-adaptive-foreground.png",
       monochromeImage: "./assets/images/konti-icon-mono.png",
     },
@@ -26,7 +25,7 @@ const config: ExpoConfig = {
     "expo-web-browser",
     [
       "expo-splash-screen",
-      { image: "./assets/images/splash-icon.png", backgroundColor: "#F4F6F5" },
+      { image: "./assets/images/splash-icon.png", backgroundColor: "#EEF1F8" },
     ],
     [
       "expo-camera",
@@ -39,16 +38,6 @@ const config: ExpoConfig = {
     [
       "expo-image-picker",
       { photosPermission: "Elige la foto de tu comprobante.", microphonePermission: false },
-    ],
-    [
-      "expo-sharing",
-      {
-        ios: {
-          enabled: true,
-          activationRule: { supportsImageWithMaxCount: 1, supportsFileWithMaxCount: 1 },
-        },
-        android: { enabled: true, singleShareMimeTypes: mimeTypes },
-      },
     ],
   ],
   extra: { eas: { projectId } },
