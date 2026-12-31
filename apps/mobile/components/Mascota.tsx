@@ -2,21 +2,17 @@ import { View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { gestos, type Gesto } from "./gestos";
 
-const blue = "#DCE5FC",
-  green = "#DDF1E4",
-  amber = "#FFF0CB",
-  grey = "#E2E6F0";
 const backgrounds: Partial<Record<Gesto, string>> = {
-  enviado: green,
-  leida: green,
-  falta: amber,
-  duda: amber,
-  borrosa: amber,
-  error: amber,
-  chueco: amber,
-  tapado: grey,
-  sinred: grey,
-  tope: grey,
+  enviado: "bg-listo",
+  leida: "bg-listo",
+  falta: "bg-aviso",
+  duda: "bg-aviso",
+  borrosa: "bg-aviso",
+  error: "bg-aviso",
+  chueco: "bg-aviso",
+  tapado: "bg-hueco",
+  sinred: "bg-hueco",
+  tope: "bg-hueco",
 };
 /** Konti con un gesto. Sin `plain` va recortado sobre un fondo de color. Es decorativo. */
 export function Mascota({ gesto, size, plain }: { gesto: Gesto; size: number; plain?: boolean }) {
@@ -25,15 +21,8 @@ export function Mascota({ gesto, size, plain }: { gesto: Gesto; size: number; pl
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[
-        { width: size, alignItems: "center", justifyContent: "flex-end" },
-        !plain && {
-          height: size,
-          overflow: "hidden",
-          borderRadius: size * 0.34,
-          backgroundColor: backgrounds[gesto] ?? blue,
-        },
-      ]}
+      className={`items-center justify-end ${plain ? "" : `overflow-hidden ${backgrounds[gesto] ?? "bg-cielo"}`}`}
+      style={plain ? { width: size } : { width: size, height: size, borderRadius: size * 0.34 }}
     >
       <SvgXml xml={gestos[gesto]} width={width} height={(width * 222) / 228} />
     </View>

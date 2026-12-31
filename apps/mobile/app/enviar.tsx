@@ -1,13 +1,14 @@
 import { monthInLima, type DocumentRow } from "@repo/receipt";
 import { router } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
-import { Aviso, Heading } from "../Aviso";
+import { Aviso, Heading } from "../components/Aviso";
+import { Button } from "../components/Button";
+import { Card, Fact, Row } from "../components/Card";
+import { Sheet } from "../components/Sheet";
+import { T, Title } from "../components/Text";
 import { useAccount } from "../core/account";
 import { totals, useMonth, useOutbox, useShareMonth } from "../core/documents";
 import { capital, count, money, monthName, title, whatIsMissing } from "../format";
-import { openReceipt } from "../Tarjetas";
-import { Button, Fact, Row, Sheet, T, color, styles } from "../ui";
 
 const reason = (row: DocumentRow) =>
   row.status === "failed"
@@ -21,12 +22,11 @@ function LeftOut({ rows }: { rows: DocumentRow[] }) {
   const first = pending[0];
   if (!first && !waiting) return null;
   return (
-    <View style={[styles.card, { marginTop: 12, backgroundColor: color.aviso }]}>
+    <Card tone="aviso" className="mt-3">
       <Row
         first
         icon={first ? "ojo" : "subir"}
-        bg={color.tarjeta}
-        tint={color.textoAviso}
+        look="resalta"
         title={
           pending.length > 1
             ? pending.length + " comprobantes por resolver"
@@ -41,14 +41,13 @@ function LeftOut({ rows }: { rows: DocumentRow[] }) {
               ? "Resuélvelo antes de enviar"
               : "No irán en este envío"
         }
-        detailTint={color.textoAviso}
-        onPress={() => {
-          router.back();
-          if (pending.length === 1) openReceipt(first!);
-          else router.navigate("/");
-        }}
+        onPress={() =>
+          pending.length === 1
+            ? router.replace({ pathname: "/comprobante/[id]", params: { id: first!.id } })
+            : router.dismissTo("/")
+        }
       />
-    </View>
+    </Card>
   );
 }
 export default function Enviar() {
@@ -98,27 +97,23 @@ export default function Enviar() {
     );
   return (
     <Sheet>
-      <T accessibilityRole="header" style={[styles.h2, { paddingHorizontal: 6, paddingTop: 8 }]}>
-        {capital(name)} para tu contador
-      </T>
-      <View style={[styles.card, { marginTop: 16, paddingVertical: 4 }]}>
+      <Title className="px-1.5 pt-2">{capital(name)} para tu contador</Title>
+      <Card className="mt-4 py-1">
         <Fact first label="Comprobantes" value={String(ready.length)} />
         {(!!soles || !dollars) && <Fact label="Total" value={money(soles)} />}
         {!!dollars && <Fact label="Total en dólares" value={money(dollars, "USD")} />}
-      </View>
-      <View style={[styles.card, { marginTop: 12 }]}>
+      </Card>
+      <Card className="mt-3">
         <Row first icon="excel" title="Excel" detail="Todos los datos del mes" />
         <Row icon="galeria" title="Fotos" detail="Una por comprobante" />
-      </View>
+      </Card>
       <LeftOut rows={rows} />
-      <T style={[styles.sub, { textAlign: "center", marginVertical: 14 }]} tint={color.suave}>
+      <T size="sub" tint="suave" className="my-3.5 text-center">
         {email ? "Al compartir, elige a " + email : "Por WhatsApp, correo o la app que uses"}
       </T>
-      <View style={styles.row}>
-        <Button icon="enviar" disabled={!ready.length} onPress={() => share.mutate()}>
-          Enviar a mi contador
-        </Button>
-      </View>
+      <Button icon="enviar" disabled={!ready.length} onPress={() => share.mutate()}>
+        Enviar a mi contador
+      </Button>
     </Sheet>
   );
 }

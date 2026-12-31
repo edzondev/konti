@@ -1,59 +1,62 @@
+import { email } from "@repo/receipt";
+import { useForm } from "@tanstack/react-form";
 import { router } from "expo-router";
-import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { TextInput } from "react-native";
+import { Button } from "../components/Button";
+import { Sheet } from "../components/Sheet";
+import { T, Title } from "../components/Text";
 import { useAccount, useSaveEmail } from "../core/account";
-import { Button, Sheet, T, color, styles } from "../ui";
 
 export default function Correo() {
   const { data: account } = useAccount();
-  const current = account?.accountantEmail ?? "";
-  const [draft, setDraft] = useState<string>();
-  const email = draft ?? current;
   const save = useSaveEmail();
-  const value = email.trim();
-  // Vacío borra el correo guardado.
-  const valid = value !== current && (!value || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value));
+  const current = account?.accountantEmail ?? "";
+  const form = useForm({
+    defaultValues: { email: current },
+    // Vacío borra el correo guardado.
+    onSubmit: ({ value }) =>
+      save.mutate(value.email.trim() || null, { onSuccess: () => router.back() }),
+  });
   return (
     <Sheet>
-      <T accessibilityRole="header" style={[styles.h2, { paddingHorizontal: 6, paddingTop: 8 }]}>
-        Correo de tu contador
-      </T>
-      <T tint={color.suave} style={{ marginHorizontal: 6, marginTop: 6 }}>
+      <Title className="px-1.5 pt-2">Correo de tu contador</Title>
+      <T tint="suave" className="mx-1.5 mt-1.5">
         Konti te lo recuerda cuando envías el mes.
       </T>
-      <TextInput
-        accessibilityLabel="Correo de tu contador"
-        autoCapitalize="none"
-        autoComplete="off"
-        keyboardType="email-address"
-        placeholder="nombre@estudio.com"
-        placeholderTextColor={color.gris}
-        value={email}
-        onChangeText={setDraft}
-        style={{
-          height: 64,
-          marginTop: 18,
-          paddingHorizontal: 20,
-          borderRadius: 22,
-          backgroundColor: color.tarjeta,
-          fontFamily: "InterSemiBold",
-          fontSize: 19,
-          color: color.texto,
+      <form.Field name="email">
+        {(field) => {
+          const value = field.state.value.trim();
+          const valid = value !== current && (!value || email(value));
+          return (
+            <>
+              <TextInput
+                accessibilityLabel="Correo de tu contador"
+                autoCapitalize="none"
+                autoComplete="off"
+                keyboardType="email-address"
+                placeholder="nombre@estudio.com"
+                placeholderTextColorClassName="accent-gris"
+                value={field.state.value}
+                onChangeText={field.handleChange}
+                onBlur={field.handleBlur}
+                className="mt-4.5 h-16 rounded-[22px] bg-tarjeta px-5 font-sans-semibold text-[19px] text-texto"
+              />
+              {save.isError && (
+                <T accessibilityRole="alert" tint="aviso" className="m-1.5">
+                  No se pudo guardar. Revisa tu conexión y prueba otra vez.
+                </T>
+              )}
+              <Button
+                className="mt-3.5"
+                disabled={!account || !valid || save.isPending}
+                onPress={() => void form.handleSubmit()}
+              >
+                Guardar
+              </Button>
+            </>
+          );
         }}
-      />
-      {save.isError && (
-        <T accessibilityRole="alert" tint={color.textoAviso} style={{ margin: 6 }}>
-          No se pudo guardar. Revisa tu conexión y prueba otra vez.
-        </T>
-      )}
-      <View style={[styles.row, { marginTop: 14 }]}>
-        <Button
-          disabled={!account || !valid || save.isPending}
-          onPress={() => save.mutate(value || null, { onSuccess: () => router.back() })}
-        >
-          Guardar
-        </Button>
-      </View>
+      </form.Field>
     </Sheet>
   );
 }

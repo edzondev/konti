@@ -1,11 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ComponentProps } from "react";
-import { Aviso } from "../Aviso";
+import { Aviso } from "../components/Aviso";
+import { Sheet } from "../components/Sheet";
 import { deleteAccount, useUser } from "../core/account";
 import { useDocument } from "../core/documents";
 import { money, shortDate, title } from "../format";
-import { Sheet } from "../ui";
 
 type Props = ComponentProps<typeof Aviso>;
 type Tipo = "borrar" | "repetida" | "sinred" | "sinrespuesta" | "rechazada" | "sinespacio";

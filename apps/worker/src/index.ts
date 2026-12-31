@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { vValidator } from "@hono/valibot-validator";
 import { and, desc, eq, sql } from "drizzle-orm";
 import * as v from "valibot";
-import { fields, invalid, parseQr, type Field } from "@repo/receipt";
+import { Email, fields, invalid, parseQr, type Field } from "@repo/receipt";
 import { auth, connect, type Db, type Env } from "./db";
 import { aiUsage, ANONYMOUS, documents as d, monthlySends, profile, user } from "./schema";
 import { duplicate, read } from "./read";
@@ -233,7 +233,7 @@ app.delete("/documents/:id", async (c) => {
   return c.body(null, 204);
 });
 const Account = v.object({
-  accountantEmail: v.nullable(v.pipe(v.string(), v.trim(), v.email(), v.maxLength(254))),
+  accountantEmail: v.nullable(Email),
 });
 async function account(c: Context<App>) {
   const [row] = await c.var.db.select().from(profile).where(eq(profile.userId, c.var.uid));

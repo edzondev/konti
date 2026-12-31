@@ -1,83 +1,46 @@
 import { router, Tabs, usePathname, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Icon, T, color, styles, type IconName } from "../../ui";
+import { Icon, type IconName } from "../../components/Icon";
+import { T } from "../../components/Text";
 
 function Tab({ href, icon, label }: { href: Href; icon: IconName; label: string }) {
   const active = usePathname() === href;
-  const tint = active ? color.azul : color.suave;
+  const tint = active ? "azul" : "suave";
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       onPress={() => router.navigate(href)}
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 2,
-        borderRadius: 22,
-        backgroundColor: active ? color.azulClaro : "transparent",
-      }}
+      className={`flex-1 items-center justify-center gap-0.5 rounded-[22px] ${active ? "bg-azul-claro" : ""}`}
     >
       <Icon name={icon} tint={tint} size={24} />
-      <T weight="fuerte" tint={tint} style={{ fontSize: 13, lineHeight: 16 }}>
+      <T weight="fuerte" size="mini" tint={tint}>
         {label}
       </T>
     </Pressable>
   );
 }
 function Bar() {
-  const { bottom } = useSafeAreaInsets();
   return (
     <View
       pointerEvents="box-none"
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        paddingTop: 24,
-        paddingHorizontal: 22,
-        paddingBottom: bottom + 12,
-        // El contenido se desvanece al pasar por debajo.
-        backgroundImage: `linear-gradient(${color.fondo}00, ${color.fondo} 62%)`,
-      }}
+      className="absolute inset-x-0 bottom-0 desvanece flex-row items-center gap-3 px-5.5 pt-6 pb-safe-offset-3"
     >
-      <View style={[styles.row, { gap: 12 }]}>
-        <View
-          accessibilityRole="tablist"
-          style={{
-            flex: 1,
-            flexDirection: "row",
-            height: 68,
-            padding: 6,
-            borderRadius: 28,
-            backgroundColor: color.tarjeta,
-            boxShadow: "0 10px 28px rgba(16,22,43,0.10)",
-          }}
-        >
-          <Tab href="/" icon="hoy" label="Hoy" />
-          <Tab href="/mes" icon="recibo" label="Mes" />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tomar foto a un comprobante"
-          onPress={() => router.push("/camara")}
-          style={({ pressed }) => ({
-            width: 68,
-            height: 68,
-            borderRadius: 28,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: color.azul,
-            boxShadow: "0 10px 24px rgba(47,91,224,0.32)",
-            transform: [{ scale: pressed ? 0.97 : 1 }],
-          })}
-        >
-          <Icon name="camara" tint={color.tarjeta} size={31} />
-        </Pressable>
+      <View
+        accessibilityRole="tablist"
+        className="h-17 flex-1 flex-row rounded-card bg-tarjeta p-1.5 sombra-barra"
+      >
+        <Tab href="/" icon="hoy" label="Hoy" />
+        <Tab href="/mes" icon="recibo" label="Mes" />
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Tomar foto a un comprobante"
+        onPress={() => router.push("/camara")}
+        className="size-17 items-center justify-center rounded-card bg-azul sombra-camara active:scale-[0.97]"
+      >
+        <Icon name="camara" tint="claro" size={31} />
+      </Pressable>
     </View>
   );
 }

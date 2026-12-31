@@ -1,14 +1,17 @@
 import type { DocumentRow } from "@repo/receipt";
 import { router } from "expo-router";
 import { View } from "react-native";
-import { Standing } from "../../Aviso";
+import { LoadError, Standing, type Action } from "../../components/Aviso";
+import { Button, Link, RoundButton } from "../../components/Button";
+import { Card, Row } from "../../components/Card";
+import { Mascota } from "../../components/Mascota";
+import { Screen } from "../../components/Screen";
+import { Skeleton } from "../../components/Skeleton";
+import { SectionTitle, T, Title } from "../../components/Text";
 import { useLastSend, useMonth, useOutbox, usePending, useRetry } from "../../core/documents";
+import { openReceipt } from "../../core/open-receipt";
 import { capital, count, monthName, title, today, whatIsMissing } from "../../format";
-import { Mascota } from "../../Mascota";
-import { LoadError, openReceipt, Skeleton } from "../../Tarjetas";
-import { Button, Link, RoundButton, Row, Screen, SectionTitle, T, color, styles } from "../../ui";
 
-type Action = [label: string, onPress: () => void];
 function Task({
   title,
   text,
@@ -23,14 +26,12 @@ function Task({
   busy?: boolean;
 }) {
   return (
-    <View style={[styles.card, { padding: 20, paddingBottom: 14 }]}>
-      <T accessibilityRole="header" style={styles.h3}>
-        {title}
-      </T>
-      <T style={[styles.sub, { marginTop: 3 }]} tint={color.suave}>
+    <Card className="px-5 pt-5 pb-3.5">
+      <Title size="h3">{title}</Title>
+      <T size="sub" tint="suave" className="mt-[3px]">
         {text}
       </T>
-      <View style={[styles.row, { gap: 14, marginTop: 14 }]}>
+      <View className="mt-3.5 flex-row items-center gap-3.5">
         <Button small disabled={busy} onPress={main[1]}>
           {main[0]}
         </Button>
@@ -40,7 +41,7 @@ function Task({
           </Link>
         )}
       </View>
-    </View>
+    </Card>
   );
 }
 function PendingTask({ row }: { row: DocumentRow }) {
@@ -61,22 +62,11 @@ function PendingTask({ row }: { row: DocumentRow }) {
             retry.mutate(
               { id: row.id },
               {
-                onSuccess: ({ id, failure }) =>
-                  router.push({
-                    pathname: "/comprobante/[id]",
-                    params: { id, failure: failure ?? undefined },
-                  }),
+                onSuccess: ({ id, failure }) => openReceipt({ id, failure: failure ?? undefined }),
               },
             ),
         ]}
-        other={[
-          "Llenar a mano",
-          () =>
-            router.push({
-              pathname: "/comprobante/[id]",
-              params: { id: row.id, modo: "corregir" },
-            }),
-        ]}
+        other={["Llenar a mano", () => openReceipt({ id: row.id, modo: "corregir" })]}
       />
     );
   if (row.missing.length)
@@ -84,14 +74,14 @@ function PendingTask({ row }: { row: DocumentRow }) {
       <Task
         title={`${title(row)}: ${whatIsMissing(row)}`}
         text="Por completar. Lo demás ya está guardado."
-        main={["Completar", () => openReceipt(row)]}
+        main={["Completar", () => openReceipt({ id: row.id })]}
       />
     );
   return (
     <Task
       title={`${title(row)}: parece repetida`}
       text="Coincide con otra que ya tienes. No se suma dos veces."
-      main={["Revisar", () => openReceipt(row)]}
+      main={["Revisar", () => openReceipt({ id: row.id })]}
     />
   );
 }
@@ -101,25 +91,26 @@ function UpToDate({ rows }: { rows: DocumentRow[] }) {
   // Si se agregó algo después del último envío, conviene volver a enviarlo.
   const sent = !!sentAt && rows.every((row) => row.createdAt <= sentAt);
   return (
-    <View style={{ marginTop: 6 }}>
-      <View style={{ alignItems: "flex-end", paddingRight: 14, marginTop: -30 }}>
+    <View className="mt-1.5">
+      <View className="-mt-7.5 items-end pr-3.5">
         <Mascota plain gesto="aldia" size={150} />
       </View>
-      <View style={{ backgroundColor: color.azul, borderRadius: 28, padding: 20, paddingTop: 24 }}>
-        <T accessibilityRole="header" tint={color.tarjeta} style={styles.h2}>
-          {capital(month)} está al día
-        </T>
-        <T tint="#E1E8FC" style={{ marginTop: 4 }}>
+      <Card tone="azul" className="px-5 pt-6 pb-5">
+        <Title tint="claro">{capital(month)} está al día</Title>
+        <T tint="cielo" className="mt-1">
           {sent ? `Ya compartiste ${month} con tu contador.` : "Ya puedes enviarlo a tu contador."}
         </T>
         {!sent && (
-          <View style={[styles.row, { marginTop: 20 }]}>
-            <Button tone="claro" icon="enviar" onPress={() => router.push("/enviar")}>
-              Enviar a mi contador
-            </Button>
-          </View>
+          <Button
+            tone="claro"
+            icon="enviar"
+            className="mt-5"
+            onPress={() => router.push("/enviar")}
+          >
+            Enviar a mi contador
+          </Button>
         )}
-      </View>
+      </Card>
     </View>
   );
 }
@@ -173,13 +164,12 @@ function Content() {
       {(!!ready.length || (!!tasks && !!waiting)) && (
         <>
           <SectionTitle>Konti se encarga</SectionTitle>
-          <View style={styles.card}>
+          <Card>
             {!!tasks && !!waiting && (
               <Row
                 first
                 icon="subir"
-                bg={color.azulClaro}
-                tint={color.azul}
+                look="azul"
                 title={photos}
                 detail="Al abrir la app con conexión"
               />
@@ -192,7 +182,7 @@ function Content() {
                 detail={count(ready.length, "comprobante", "comprobantes")}
               />
             )}
-          </View>
+          </Card>
         </>
       )}
     </>
@@ -201,12 +191,10 @@ function Content() {
 export default function Hoy() {
   return (
     <Screen bar>
-      <View style={[styles.row, { paddingLeft: 6, gap: 12 }]}>
-        <View style={{ flex: 1 }}>
-          <T accessibilityRole="header" style={styles.h1}>
-            Hoy
-          </T>
-          <T style={styles.sub} tint={color.suave}>
+      <View className="flex-row items-center gap-3 pl-1.5">
+        <View className="flex-1">
+          <Title size="h1">Hoy</Title>
+          <T size="sub" tint="suave">
             {capital(today())}
           </T>
         </View>

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { Mascota } from "./Mascota";
+import { Button } from "./Button";
+import { Card } from "./Card";
 import type { Gesto } from "./gestos";
-import { Button, T, color, styles } from "./ui";
+import { Mascota } from "./Mascota";
+import { T, Title } from "./Text";
 
 /** El gesto, el título y la frase que abren una hoja. */
 export function Heading({
@@ -19,18 +21,14 @@ export function Heading({
   children?: ReactNode;
 }) {
   return (
-    <View style={{ alignItems: "center", paddingTop: 10, paddingHorizontal: 8, gap: 6 }}>
+    <View className="items-center gap-1.5 px-2 pt-2.5">
       <Mascota gesto={gesto} size={size} />
-      <T
-        accessibilityRole="header"
-        accessibilityLiveRegion="polite"
-        style={[styles.h2, { textAlign: "center", marginTop: 10 }]}
-      >
+      <Title accessibilityLiveRegion="polite" className="mt-2.5 text-center">
         {title}
-      </T>
+      </Title>
       {children}
       {text && (
-        <T tint={color.suave} style={{ textAlign: "center", maxWidth: 330, lineHeight: 24 }}>
+        <T size="parrafo" tint="suave" className="max-w-[330px] text-center">
           {text}
         </T>
       )}
@@ -38,7 +36,7 @@ export function Heading({
   );
 }
 
-type Action = [label: string, onPress: () => void];
+export type Action = [label: string, onPress: () => void];
 /** La hoja de aviso o error: cambia el gesto, el texto y los botones. */
 export function Aviso({
   main,
@@ -56,13 +54,13 @@ export function Aviso({
   return (
     <>
       <Heading size={132} {...heading} />
-      <View style={[styles.row, { gap: 12, marginTop: 28 }]}>
+      <View className="mt-7 flex-row gap-3">
         {other && (
-          <Button tone="claro" disabled={busy} onPress={other[1]}>
+          <Button tone="claro" className="flex-1" disabled={busy} onPress={other[1]}>
             {other[0]}
           </Button>
         )}
-        <Button disabled={busy} onPress={main[1]}>
+        <Button className="flex-1" disabled={busy} onPress={main[1]}>
           {main[0]}
         </Button>
       </View>
@@ -82,24 +80,29 @@ export function Standing({
   children?: ReactNode;
 }) {
   return (
-    <View style={{ alignItems: "center", marginTop: 10 }}>
+    <View className="mt-2.5 items-center">
       <Mascota plain gesto={gesto} size={210} />
-      <View
-        style={[
-          styles.card,
-          { alignSelf: "stretch", alignItems: "center", padding: 24, paddingTop: 28, gap: 10 },
-        ]}
-      >
-        <T accessibilityRole="header" style={[styles.h2, { textAlign: "center" }]}>
-          {title}
-        </T>
-        <T tint={color.suave} style={{ textAlign: "center", lineHeight: 25 }}>
+      <Card className="gap-2.5 self-stretch px-6 pt-7 pb-6">
+        <Title className="text-center">{title}</Title>
+        <T size="parrafo" tint="suave" className="text-center">
           {text}
         </T>
-        {children && (
-          <View style={[styles.row, { alignSelf: "stretch", marginTop: 12 }]}>{children}</View>
-        )}
-      </View>
+        {children}
+      </Card>
     </View>
+  );
+}
+/** Lo que muestran Hoy y Mes si no se pudo consultar la API. */
+export function LoadError({ retry }: { retry: () => void }) {
+  return (
+    <Standing
+      gesto="error"
+      title="No pudimos cargar tus boletas"
+      text="Siguen guardadas. Inténtalo otra vez en un momento."
+    >
+      <Button className="mt-3" onPress={retry}>
+        Intentar de nuevo
+      </Button>
+    </Standing>
   );
 }

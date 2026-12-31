@@ -3,23 +3,25 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Gallery from "expo-image-picker";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Image, Linking, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { Aviso } from "../Aviso";
+import { withUniwind } from "uniwind";
+import { Aviso } from "../components/Aviso";
+import { RoundButton } from "../components/Button";
+import { Icon } from "../components/Icon";
+import { Mascota } from "../components/Mascota";
+import { T } from "../components/Text";
 import { useCapture, useRetry } from "../core/documents";
+import { openReceipt } from "../core/open-receipt";
 import type { Photo, Sent } from "../core/outbox";
-import { Mascota } from "../Mascota";
-import { Icon, RoundButton, T, color, styles } from "../ui";
+import type { Reading as Saved } from "../api";
 
-function openReceipt(id: string, failure?: string | null) {
-  router.push({
-    pathname: "/comprobante/[id]",
-    params: { id, nueva: "1", failure: failure ?? undefined },
-  });
-}
+const Camera = withUniwind(CameraView);
+
+const openNew = ({ id, failure }: Saved) =>
+  openReceipt({ id, nueva: "1", failure: failure ?? undefined });
 function showResult(sent: Sent) {
-  if (sent.kind === "saved") return openReceipt(sent.row.id, sent.row.failure);
+  if (sent.kind === "saved") return openNew(sent.row);
   const params =
     sent.kind === "repeated"
       ? { tipo: "repetida", id: sent.row.id }
@@ -34,13 +36,13 @@ function Reading() {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.row, { minHeight: 114, gap: 18 }]}>
+    <View accessibilityLiveRegion="polite" className="min-h-[114px] flex-row items-center gap-4.5">
       <Mascota gesto="leer" size={88} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <T weight="fuerte" tint={color.tarjeta} style={{ fontSize: 19, lineHeight: 26 }}>
+      <View className="flex-1 gap-0.5">
+        <T weight="fuerte" size="h3" tint="claro">
           {slow ? "Sigue leyendo tu boleta" : "Leyendo tu comprobante"}
         </T>
-        <T tint="#C3CAE0">
+        <T tint="camara">
           {slow
             ? "Está tardando más de lo normal. Tu foto ya está guardada."
             : "Tarda unos segundos"}
@@ -50,18 +52,8 @@ function Reading() {
   );
 }
 function NoPermission({ ask }: { ask: () => void }) {
-  const { bottom } = useSafeAreaInsets();
   return (
-    <View
-      style={{
-        marginTop: "auto",
-        padding: 18,
-        paddingBottom: bottom + 18,
-        borderTopLeftRadius: 34,
-        borderTopRightRadius: 34,
-        backgroundColor: color.fondo,
-      }}
-    >
+    <View className="mt-auto rounded-t-[34px] bg-fondo px-4.5 pt-4.5 pb-safe-offset-[18px]">
       <Aviso
         gesto="tapado"
         title="Konti no puede ver"
@@ -75,17 +67,11 @@ function NoPermission({ ask }: { ask: () => void }) {
 /** Esquinas que indican dónde va el código QR. */
 function QrFrame() {
   return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        { alignItems: "center", justifyContent: "center", paddingBottom: 160 },
-      ]}
-    >
+    <View pointerEvents="none" className="absolute inset-0 items-center justify-center pb-40">
       <Svg width={272} height={272} viewBox="0 0 272 272" fill="none">
         <Path
           d="M4 60V32A28 28 0 0 1 32 4H60M212 4H240A28 28 0 0 1 268 32V60M268 212V240A28 28 0 0 1 240 268H212M60 268H32A28 28 0 0 1 4 240V212"
-          stroke={color.tarjeta}
+          stroke="white"
           strokeWidth={5}
           strokeLinecap="round"
         />
@@ -100,7 +86,6 @@ function QrFrame() {
  */
 export default function Camara() {
   const { reemplaza, qr } = useLocalSearchParams<{ reemplaza?: string; qr?: string }>();
-  const { top, bottom } = useSafeAreaInsets();
   const focused = useIsFocused();
   const camera = useRef<CameraView>(null);
   const lastQr = useRef<{ value: string; time: number }>(undefined);
@@ -150,8 +135,8 @@ export default function Camara() {
       complete.mutate(
         { id: qr, qr: data },
         {
-          onSuccess: (row) => openReceipt(row.id, row.failure),
-          onError: () => openReceipt(qr),
+          onSuccess: openNew,
+          onError: () => openReceipt({ id: qr, nueva: "1" }),
           onSettled: () => router.setParams({ qr: undefined }),
         },
       );
@@ -159,79 +144,53 @@ export default function Camara() {
   const reading = !!preview || complete.isPending;
   if (permission && !permission.granted && !undetermined)
     return (
-      <View style={{ flex: 1, backgroundColor: "#0B0F1C" }}>
+      <View className="flex-1 bg-camara">
         <NoPermission
           ask={() => void (permission.canAskAgain ? request() : Linking.openSettings())}
         />
       </View>
     );
   return (
-    <View style={{ flex: 1, backgroundColor: "#0B0F1C" }}>
+    <View className="flex-1 bg-camara">
       {permission?.granted && (
-        <CameraView
+        <Camera
           ref={camera}
-          style={StyleSheet.absoluteFill}
+          className="absolute inset-0"
           barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
           onBarcodeScanned={focused && !reading ? ({ data }) => scan(data) : undefined}
         />
       )}
-      {preview && <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} />}
+      {preview && <Image source={{ uri: preview }} className="absolute inset-0" />}
       {qr && !reading && <QrFrame />}
-      <View style={{ position: "absolute", left: 20, top: top + 14 }}>
+      <View className="absolute top-safe-offset-[14px] left-5">
         <RoundButton icon="atras" label="Cerrar la cámara" onPress={() => router.back()} />
       </View>
-      <View
-        style={{
-          position: "absolute",
-          left: 20,
-          right: 20,
-          bottom: bottom + 12,
-          paddingHorizontal: 22,
-          paddingVertical: 18,
-          borderRadius: 34,
-          backgroundColor: "rgba(11,15,28,0.88)",
-        }}
-      >
+      <View className="absolute inset-x-5 bottom-safe-offset-3 rounded-[34px] bg-camara/88 px-5.5 py-4.5">
         {reading ? (
           <Reading />
         ) : (
           <>
-            <T weight="medio" tint={color.tarjeta} style={{ textAlign: "center" }}>
+            <T weight="medio" tint="claro" className="text-center">
               {qr ? "Acerca la cámara al código QR" : "Que se vea todo el comprobante"}
             </T>
-            <View style={[styles.row, { justifyContent: "space-between", marginTop: 14 }]}>
+            <View className="mt-3.5 flex-row items-center justify-between">
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Elegir una foto guardada"
                 onPress={() => void choose()}
-                style={{
-                  width: 54,
-                  height: 54,
-                  borderRadius: 20,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: "rgba(255,255,255,0.16)",
-                }}
+                className="size-[54px] items-center justify-center rounded-[20px] bg-white/16 active:opacity-60"
               >
-                <Icon name="galeria" tint={color.tarjeta} size={25} />
+                <Icon name="galeria" tint="claro" size={25} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Tomar foto"
                 onPress={() => void shoot()}
-                style={({ pressed }) => ({
-                  width: 78,
-                  height: 78,
-                  padding: 8,
-                  borderRadius: 39,
-                  borderWidth: 4,
-                  borderColor: color.tarjeta,
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                })}
+                className="size-[78px] rounded-full border-4 border-tarjeta p-2 active:scale-[0.94]"
               >
-                <View style={{ flex: 1, borderRadius: 31, backgroundColor: color.tarjeta }} />
+                <View className="flex-1 rounded-full bg-tarjeta" />
               </Pressable>
-              <View style={{ width: 54 }} />
+              <View className="w-[54px]" />
             </View>
           </>
         )}

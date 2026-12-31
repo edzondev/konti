@@ -1,19 +1,23 @@
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
+import { Button, Link, RoundButton } from "../components/Button";
+import { Card, Row } from "../components/Card";
+import { Icon } from "../components/Icon";
+import { Screen } from "../components/Screen";
+import { T, Title } from "../components/Text";
 import { useAccount, useUser } from "../core/account";
 import { authClient } from "../core/auth-client";
 import { openPrivacy, openTerms } from "../legal";
-import { Button, Icon, Link, RoundButton, Row, Screen, T, color, styles } from "../ui";
 
 function Legal({ label, first, onPress }: { label: string; first?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="link"
       onPress={onPress}
-      style={[styles.row, { minHeight: 58, marginHorizontal: 18 }, !first && styles.line]}
+      className={`mx-4.5 min-h-[58px] flex-row items-center border-linea active:opacity-60 ${first ? "" : "border-t"}`}
     >
-      <T style={{ flex: 1 }}>{label}</T>
-      <Icon name="sigue" tint={color.gris} size={18} />
+      <T className="flex-1">{label}</T>
+      <Icon name="sigue" tint="gris" size={18} />
     </Pressable>
   );
 }
@@ -23,43 +27,39 @@ export default function Perfil() {
   return (
     <Screen>
       <RoundButton icon="atras" label="Volver a Hoy" onPress={() => router.back()} />
-      <View style={{ paddingHorizontal: 6, marginVertical: 6 }}>
-        <T accessibilityRole="header" style={styles.h1}>
-          Perfil
-        </T>
-        <T style={styles.sub} tint={color.suave}>
+      <View className="my-1.5 px-1.5">
+        <Title size="h1">Perfil</Title>
+        <T size="sub" tint="suave">
           Entras con Google como {user?.email}
         </T>
       </View>
-      <View style={styles.card}>
+      <Card>
         <Row
           first
           icon="correo"
-          bg={color.azulClaro}
-          tint={color.azul}
+          look="azul"
           title="Correo de tu contador"
           detail={email ?? "Agregar"}
-          detailTint={email ? color.suave : color.azul}
+          inviting={!email}
           onPress={() => router.push("/correo")}
         />
-      </View>
-      <View style={styles.card}>
+      </Card>
+      <Card>
         <Legal first label="Términos" onPress={openTerms} />
         <Legal label="Privacidad" onPress={openPrivacy} />
-      </View>
-      <View style={{ marginTop: "auto", gap: 6, alignItems: "center" }}>
-        <View style={[styles.row, { alignSelf: "stretch" }]}>
-          <Button tone="claro" onPress={() => void authClient.signOut()}>
-            Cerrar sesión
-          </Button>
+      </Card>
+      <View className="mt-auto gap-1.5">
+        <Button tone="claro" onPress={() => void authClient.signOut()}>
+          Cerrar sesión
+        </Button>
+        <View className="items-center">
+          <Link
+            quiet
+            onPress={() => router.push({ pathname: "/aviso", params: { tipo: "borrar" } })}
+          >
+            Borrar mi cuenta
+          </Link>
         </View>
-        <Link
-          tint={color.suave}
-          style={styles.sub}
-          onPress={() => router.push({ pathname: "/aviso", params: { tipo: "borrar" } })}
-        >
-          Borrar mi cuenta
-        </Link>
       </View>
     </Screen>
   );

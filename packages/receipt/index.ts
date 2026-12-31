@@ -59,6 +59,8 @@ const IsoDate = v.pipe(
 export const ruc = (value: string) => v.is(Ruc, value);
 export const dni = (value: string) => v.is(Dni, value);
 export const date = (value: string) => v.is(IsoDate, value);
+export const Email = v.pipe(v.string(), v.trim(), v.email(), v.maxLength(254));
+export const email = (value: string) => v.is(Email, value);
 
 const Cents = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const common = {

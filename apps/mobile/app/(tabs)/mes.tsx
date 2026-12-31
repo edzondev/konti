@@ -1,11 +1,16 @@
 import type { DocumentRow } from "@repo/receipt";
 import { router } from "expo-router";
 import { View } from "react-native";
-import { Standing } from "../../Aviso";
+import { LoadError, Standing } from "../../components/Aviso";
+import { Button } from "../../components/Button";
+import { Card, Row } from "../../components/Card";
+import { Monto } from "../../components/Monto";
+import { Screen } from "../../components/Screen";
+import { Skeleton } from "../../components/Skeleton";
+import { SectionTitle, T, Title } from "../../components/Text";
 import { totals, useMonth } from "../../core/documents";
+import { openReceipt } from "../../core/open-receipt";
 import { capital, count, money, monthName, shortDate, title, typeName } from "../../format";
-import { LoadError, openReceipt, Skeleton } from "../../Tarjetas";
-import { Button, Monto, Row, Screen, SectionTitle, T, color, styles } from "../../ui";
 
 const status = (row: DocumentRow) =>
   row.ready
@@ -22,16 +27,14 @@ function Item({ row, first }: { row: DocumentRow; first: boolean }) {
     <Row
       first={first}
       icon={ready ? "recibo" : "ojo"}
-      bg={ready ? undefined : color.aviso}
-      tint={ready ? undefined : color.textoAviso}
+      look={ready ? "normal" : "aviso"}
       title={row.status === "failed" ? "Boleta sin leer" : title(row)}
       detail={status(row)}
-      detailTint={ready ? undefined : color.textoAviso}
-      onPress={() => openReceipt(row)}
+      onPress={() => openReceipt({ id: row.id })}
       right={
-        <View style={{ alignItems: "flex-end", gap: 1 }}>
+        <View className="items-end gap-px">
           <T weight="fuerte">{totalCents === null ? "S/\u00a0?" : money(totalCents, currency)}</T>
-          <T style={styles.sub} tint={color.suave}>
+          <T size="sub" tint="suave">
             {issueDate ? shortDate(issueDate) : "Sin fecha"}
           </T>
         </View>
@@ -55,57 +58,45 @@ function Content() {
   const onlyDollars = !soles && !!dollars;
   return (
     <>
-      <View style={{ alignItems: "center", gap: 8, paddingTop: 30, paddingBottom: 18 }}>
-        <T weight="medio" tint={color.suave}>
+      <View className="items-center gap-2 pt-7.5 pb-4.5">
+        <T weight="medio" tint="suave">
           Gastaste este mes
         </T>
         <Monto
-          size={58}
+          size="mes"
           cents={onlyDollars ? dollars : soles}
           currency={onlyDollars ? "USD" : "PEN"}
         />
         {!!soles && !!dollars && <T weight="fuerte">y {money(dollars, "USD")} en dólares</T>}
-        <T
-          weight="medio"
-          style={[
-            styles.sub,
-            {
-              paddingHorizontal: 14,
-              paddingVertical: 6,
-              borderRadius: 16,
-              overflow: "hidden",
-              backgroundColor: "#DFE5F4",
-            },
-          ]}
-        >
-          {count(ready.length, "comprobante", "comprobantes")}
-        </T>
+        <View className="rounded-full bg-hueco px-3.5 py-1.5">
+          <T weight="medio" size="sub">
+            {count(ready.length, "comprobante", "comprobantes")}
+          </T>
+        </View>
       </View>
-      <View style={styles.row}>
-        <Button
-          tone="noche"
-          icon="enviar"
-          disabled={!ready.length}
-          onPress={() => router.push("/enviar")}
-        >
-          Enviar a mi contador
-        </Button>
-      </View>
+      <Button
+        tone="noche"
+        icon="enviar"
+        disabled={!ready.length}
+        onPress={() => router.push("/enviar")}
+      >
+        Enviar a mi contador
+      </Button>
       <SectionTitle>Comprobantes</SectionTitle>
-      <View style={styles.card}>
+      <Card>
         {rows.map((row, i) => (
           <Item key={row.id} row={row} first={!i} />
         ))}
-      </View>
+      </Card>
     </>
   );
 }
 export default function Mes() {
   return (
     <Screen bar>
-      <T accessibilityRole="header" style={[styles.h1, { marginHorizontal: 6 }]}>
+      <Title size="h1" className="mx-1.5">
         {capital(monthName())}
-      </T>
+      </Title>
       <Content />
     </Screen>
   );

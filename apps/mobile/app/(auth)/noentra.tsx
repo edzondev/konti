@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
-import { Aviso } from "../../Aviso";
+import { Aviso } from "../../components/Aviso";
+import { Sheet } from "../../components/Sheet";
 import { signIn } from "../../core/account";
-import { Sheet } from "../../ui";
 
 export default function NoEntra() {
   const login = useMutation({ mutationFn: signIn });

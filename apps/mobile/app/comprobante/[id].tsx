@@ -2,19 +2,23 @@ import type { DocumentRow, Failure } from "@repo/receipt";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState, type ComponentProps } from "react";
 import { View } from "react-native";
-import { Aviso, Heading } from "../../Aviso";
+import { Aviso, Heading, type Action } from "../../components/Aviso";
+import { Button, Link } from "../../components/Button";
+import { Card, Fact } from "../../components/Card";
+import { Formulario } from "../../components/Formulario";
+import { Monto } from "../../components/Monto";
+import { Sheet } from "../../components/Sheet";
+import { Title } from "../../components/Text";
 import { useCorrect, useDocument, useRemove, useRetry } from "../../core/documents";
-import { Formulario } from "../../Formulario";
+import type { ReceiptParams } from "../../core/open-receipt";
 import { money, monthName, nextMonthName, shortDate, slashed, title, typeName } from "../../format";
-import { Button, Fact, Link, Monto, Sheet, T, color, styles } from "../../ui";
 
-type Params = { id: string; nueva?: string; failure?: Failure; modo?: Mode };
-type Mode = "ver" | "corregir" | "eliminar";
+type Mode = NonNullable<ReceiptParams["modo"]>;
 type Props = { row: DocumentRow; setMode: (mode: Mode) => void };
 
 /** Recién tomado se abre sobre la cámara; si no, sobre Hoy o Mes. */
 function useClose() {
-  const { nueva } = useLocalSearchParams<Params>();
+  const { nueva } = useLocalSearchParams<ReceiptParams>();
   return () => (nueva ? router.dismissTo("/mes") : router.back());
 }
 const anotherPhoto = (id: string) =>
@@ -41,14 +45,14 @@ function Remove({ row, setMode }: Props) {
 
 /** No se pudo leer. El motivo solo se conoce justo después de intentarlo. */
 function Unread({ row, setMode }: Props) {
-  const params = useLocalSearchParams<Params>();
+  const params = useLocalSearchParams<ReceiptParams>();
   const retry = useRetry();
   if (retry.isPending)
     return (
       <Heading gesto="leer" size={132} title="Leyendo tu comprobante" text="Tarda unos segundos" />
     );
-  const byHand = ["Llenar a mano", () => setMode("corregir")] as [string, () => void];
-  const photo = ["Tomar otra foto", () => anotherPhoto(row.id)] as [string, () => void];
+  const byHand: Action = ["Llenar a mano", () => setMode("corregir")];
+  const photo: Action = ["Tomar otra foto", () => anotherPhoto(row.id)];
   const views: Record<Failure, ComponentProps<typeof Aviso>> = {
     unreadable: {
       gesto: "borrosa",
@@ -108,7 +112,7 @@ function Duplicate({ row, setMode }: Props) {
 }
 
 function Detail({ row, setMode, corrected }: Props & { corrected: boolean }) {
-  const { nueva } = useLocalSearchParams<Params>();
+  const { nueva } = useLocalSearchParams<ReceiptParams>();
   const close = useClose();
   const invoice = row.documentType === "factura";
   const check = nueva && !corrected && row.extractionSource === "ai";
@@ -125,10 +129,10 @@ function Detail({ row, setMode, corrected }: Props & { corrected: boolean }) {
       >
         <Monto cents={row.totalCents!} currency={row.currency} />
       </Heading>
-      <View style={[styles.card, { marginTop: 22, paddingTop: 6 }]}>
-        <T style={[styles.h3, { marginHorizontal: 20, paddingVertical: 12 }]}>
+      <Card className="mt-5.5 pt-1.5">
+        <Title size="h3" className="mx-5 py-3">
           {row.issuerName ?? "Sin nombre del comercio"}
-        </T>
+        </Title>
         <Fact label="Tipo" value={typeName(row)} />
         <Fact label="RUC" value={row.issuerRuc!} />
         {invoice && <Fact label="RUC del cliente" value={row.buyerDoc!} />}
@@ -139,29 +143,31 @@ function Detail({ row, setMode, corrected }: Props & { corrected: boolean }) {
         ) : (
           <Fact label="DNI en la boleta" value={row.buyerDoc ?? "No aparece"} />
         )}
-        <View style={[styles.line, { alignItems: "center", paddingVertical: 4 }]}>
+        <View className="items-center border-t border-linea py-1">
           <Link onPress={() => setMode("corregir")}>Corregir datos</Link>
         </View>
-      </View>
-      <View style={{ alignItems: "center", marginTop: 8 }}>
-        <Link tint={color.suave} style={styles.sub} onPress={() => setMode("eliminar")}>
+      </Card>
+      <View className="mt-2 items-center">
+        <Link quiet onPress={() => setMode("eliminar")}>
           Eliminar comprobante
         </Link>
       </View>
-      <View style={[styles.row, { gap: 12 }]}>
+      <View className="flex-row gap-3">
         {nueva && (
-          <Button tone="claro" icon="camara" onPress={() => router.back()}>
+          <Button tone="claro" icon="camara" className="flex-1" onPress={() => router.back()}>
             Otra foto
           </Button>
         )}
-        <Button onPress={close}>Listo</Button>
+        <Button className="flex-1" onPress={close}>
+          Listo
+        </Button>
       </View>
     </>
   );
 }
 
 function Receipt({ row }: { row: DocumentRow }) {
-  const { modo } = useLocalSearchParams<Params>();
+  const { modo } = useLocalSearchParams<ReceiptParams>();
   const [mode, setMode] = useState<Mode>(modo ?? "ver");
   const [corrected, setCorrected] = useState(false);
   const close = useClose();
@@ -183,7 +189,7 @@ function Receipt({ row }: { row: DocumentRow }) {
 }
 
 export default function Comprobante() {
-  const { id } = useLocalSearchParams<Params>();
+  const { id } = useLocalSearchParams<ReceiptParams>();
   const { data: row, isError, refetch, isFetching } = useDocument(id);
   return (
     <Sheet>
