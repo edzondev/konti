@@ -3,7 +3,7 @@ const projectId = "2a4640e5-ff57-4106-b9d0-2623bfea9d16";
 const config: ExpoConfig = {
   name: "Konti",
   slug: "app-konti",
-  version: "2.0.0",
+  version: "2.1.0",
   orientation: "portrait",
   scheme: "appkonti",
   icon: "./assets/images/icon.png",

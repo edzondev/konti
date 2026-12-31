@@ -5,8 +5,10 @@ import { useAccount, useSaveEmail } from "../core/account";
 import { Button, Sheet, T, color, styles } from "../ui";
 
 export default function Correo() {
-  const current = useAccount().data?.accountantEmail ?? "";
-  const [email, setEmail] = useState(current);
+  const { data: account } = useAccount();
+  const current = account?.accountantEmail ?? "";
+  const [draft, setDraft] = useState<string>();
+  const email = draft ?? current;
   const save = useSaveEmail();
   const value = email.trim();
   // Vacío borra el correo guardado.
@@ -27,7 +29,7 @@ export default function Correo() {
         placeholder="nombre@estudio.com"
         placeholderTextColor={color.gris}
         value={email}
-        onChangeText={setEmail}
+        onChangeText={setDraft}
         style={{
           height: 64,
           marginTop: 18,
@@ -46,7 +48,7 @@ export default function Correo() {
       )}
       <View style={[styles.row, { marginTop: 14 }]}>
         <Button
-          disabled={!valid || save.isPending}
+          disabled={!account || !valid || save.isPending}
           onPress={() => save.mutate(value || null, { onSuccess: () => router.back() })}
         >
           Guardar

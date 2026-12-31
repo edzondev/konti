@@ -14,7 +14,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: "¿Qué recibe mi contador?",
-    a: "Un ZIP con los originales y un CSV de los comprobantes confirmados.",
+    a: "Un ZIP con los originales y un Excel con los datos de los comprobantes completos.",
   },
   {
     q: "¿Y si mi comprobante no tiene QR?",

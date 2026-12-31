@@ -1,7 +1,7 @@
 ---
 title: Política de privacidad
 description: Cómo Konti trata tus datos personales conforme a la Ley N.° 29733.
-updated: 2026-12-23
+updated: 2026-12-31
 ---
 
 ## 1. Identidad y domicilio del responsable
@@ -14,10 +14,12 @@ Esta Política de Privacidad se rige por la **Ley N.° 29733 – Ley de Protecci
 
 Recopilamos los siguientes datos personales cuando utilizas Konti:
 
-| Tipo                                   | Datos específicos                                                                                                                         | Origen                                                      |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| **Datos de identificación y contacto** | Nombre, dirección de correo electrónico, identificador de usuario de Google                                                               | Proporcionados por ti a través de Google Sign-In            |
-| **Datos de comprobantes**              | Imágenes de boletas, facturas, recibos y tickets; información extraída de ellos (comercio, monto, fecha, RUC, número de comprobante, IGV) | Proporcionados por ti al escanear o importar un comprobante |
+| Tipo                                   | Datos específicos                                                                                                                                                                | Origen                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Datos de identificación y contacto** | Nombre, dirección de correo electrónico, identificador de usuario de Google                                                                                                      | Proporcionados por ti a través de Google Sign-In            |
+| **Datos de comprobantes**              | Imágenes de boletas, facturas, recibos y tickets; información extraída de ellos (comercio, monto, fecha, RUC, número de comprobante, IGV y el DNI o RUC del cliente, si aparece) | Proporcionados por ti al escanear o importar un comprobante |
+| **Datos de tu contador**               | Correo electrónico de tu contador, si lo agregas                                                                                                                                 | Proporcionado por ti en tu perfil                           |
+| **Datos de uso**                       | Fecha en que compartes cada mes y cantidad de lecturas automáticas                                                                                                               | Generados al usar la App                                    |
 
 **No recopilamos datos sensibles** (como origen racial, salud, opiniones políticas, etc.) ni datos de menores de edad.
 
@@ -45,10 +47,10 @@ Conservaremos tus datos personales mientras mantengas tu cuenta activa en Konti.
 
 Para poder ofrecerte el servicio, compartimos ciertos datos con terceros proveedores que actúan como **encargados del tratamiento** bajo nuestras instrucciones y con estrictos acuerdos de confidencialidad (DPA):
 
-| Tercero                         | Finalidad                                                                                                                | Datos compartidos                               | País       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ---------- |
-| **Google LLC** (Google Sign-In) | Autenticación de usuario                                                                                                 | Nombre, correo electrónico                      | EE. UU.    |
-| **Cloudflare**                  | Procesamiento, base de datos, almacenamiento y lectura automática con inteligencia artificial de los comprobantes sin QR | Cuenta, campos de los comprobantes y originales | Red global |
+| Tercero                         | Finalidad                                                                                                                | Datos compartidos                                                                    | País       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------- |
+| **Google LLC** (Google Sign-In) | Autenticación de usuario                                                                                                 | Nombre, correo electrónico                                                           | EE. UU.    |
+| **Cloudflare**                  | Procesamiento, base de datos, almacenamiento y lectura automática con inteligencia artificial de los comprobantes sin QR | Cuenta, campos de los comprobantes, originales, correo de tu contador y datos de uso | Red global |
 
 **No vendemos ni compartimos tus datos personales con fines comerciales o publicitarios con terceros.**
 

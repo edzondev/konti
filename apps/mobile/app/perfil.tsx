@@ -48,7 +48,7 @@ export default function Perfil() {
         <Legal label="Privacidad" onPress={openPrivacy} />
       </View>
       <View style={{ marginTop: "auto", gap: 6, alignItems: "center" }}>
-        <View style={styles.row}>
+        <View style={[styles.row, { alignSelf: "stretch" }]}>
           <Button tone="claro" onPress={() => void authClient.signOut()}>
             Cerrar sesión
           </Button>

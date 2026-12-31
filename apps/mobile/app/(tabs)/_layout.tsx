@@ -41,7 +41,7 @@ function Bar() {
         paddingHorizontal: 22,
         paddingBottom: bottom + 12,
         // El contenido se desvanece al pasar por debajo.
-        experimental_backgroundImage: `linear-gradient(${color.fondo}00, ${color.fondo} 62%)`,
+        backgroundImage: `linear-gradient(${color.fondo}00, ${color.fondo} 62%)`,
       }}
     >
       <View style={[styles.row, { gap: 12 }]}>

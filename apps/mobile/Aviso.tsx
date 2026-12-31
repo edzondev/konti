@@ -96,7 +96,9 @@ export function Standing({
         <T tint={color.suave} style={{ textAlign: "center", lineHeight: 25 }}>
           {text}
         </T>
-        {children && <View style={[styles.row, { marginTop: 12 }]}>{children}</View>}
+        {children && (
+          <View style={[styles.row, { alignSelf: "stretch", marginTop: 12 }]}>{children}</View>
+        )}
       </View>
     </View>
   );

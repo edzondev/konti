@@ -7,7 +7,8 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "src/index.ts",
     domains: ["api.konti.dev"],
-    observability: { enabled: true, logs: { headSamplingRate: 0.1 } },
+    // Todas las peticiones: con una muestra, los avisos de errores perderían casos.
+    observability: { enabled: true, logs: { headSamplingRate: 1 } },
     env: {
       GOOGLE_WEB_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),

@@ -34,7 +34,13 @@ function LeftOut({ rows }: { rows: DocumentRow[] }) {
               ? reason(first)
               : count(waiting, "foto por subir", "fotos por subir")
         }
-        detail={first ? "Resuélvelo antes de enviar" : "No irán en este envío"}
+        detail={
+          pending.length > 1
+            ? "Resuélvelos antes de enviar"
+            : first
+              ? "Resuélvelo antes de enviar"
+              : "No irán en este envío"
+        }
         detailTint={color.textoAviso}
         onPress={() => {
           router.back();

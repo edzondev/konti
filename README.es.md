@@ -16,17 +16,17 @@
 </p>
 
 <p align="center">
-  <img src="demo.svg" width="1000" alt="Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un CSV." /><br>
-  <sub>Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un CSV.</sub>
+  <img src="demo.svg" width="1000" alt="Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un Excel." /><br>
+  <sub>Ejemplo con dos comprobantes confirmados. El ZIP incluye los dos originales y un Excel.</sub>
 </p>
 
-La boleta del almuerzo está en tu bolsillo. La factura del proveedor llegó en PDF. Konti las reúne en el mismo mes, lee los datos y te deja corregirlos. Solo entran al paquete los comprobantes completos.
+La boleta del almuerzo está en tu bolsillo. La factura del proveedor, en tu galería. Konti las reúne en el mismo mes, lee los datos y te deja corregirlos. Solo entran al paquete los comprobantes completos.
 
 ## Del comprobante al ZIP
 
-1. **Toma una foto o comparte un archivo.** La app recibe JPG, PNG, WebP y PDF de hasta 10 MiB.
-2. **Revisa los datos.** Con un QR válido no hace falta la IA. En los demás casos, Workers AI lee la imagen o el texto del PDF. Si el PDF es un escaneo sin texto, completa los campos a mano. Revisa la moneda y el comercio. El QR omite ambos, así que Konti asume soles y puede reutilizar el nombre de otro comprobante con el mismo RUC.
-3. **Exporta.** Completa lo que falte y revisa los posibles duplicados. Elige el mes y comparte el ZIP con el Excel y los originales. Si falta un archivo, aparece en `ORIGINALES-AUSENTES.txt`.
+1. **Toma una foto.** También puedes elegir una de la galería. Queda en el teléfono hasta que el servidor la recibe, así que no se pierde si no hay conexión.
+2. **Revisa los datos.** Con un QR válido no hace falta la IA. En los demás casos, Workers AI lee la imagen. Revisa la moneda y el comercio. El QR omite ambos, así que Konti asume soles y puede reutilizar el nombre de otro comprobante con el mismo RUC.
+3. **Exporta.** Completa lo que falte y revisa los posibles duplicados. Comparte el ZIP del mes en curso con el Excel y los originales. Si falta un archivo, aparece en `ORIGINALES-AUSENTES.txt`.
 
 La fecha de emisión determina el mes. Hasta leerla, Konti usa la fecha de captura en Lima. Por eso un comprobante puede cambiar de mes al terminar la lectura.
 
@@ -51,7 +51,7 @@ pnpm --filter @repo/worker dev
 
 **Mantén `--local` en la migración. Si lo omites, apuntas a producción.** El Worker usa el puerto 8787 y simula D1 y R2 en local. Las lecturas con IA consumen cuota real de Cloudflare.
 
-Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`. Si cambias la recepción de archivos, recompila la app nativa.
+Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.local`. En otra terminal ejecuta `pnpm --filter @repo/mobile dev`.
 
 `pnpm check` revisa formato, análisis estático, tipos, pruebas y compilaciones. La compilación móvil exporta los paquetes de JavaScript para Android e iOS. Las pruebas del Worker usan una D1 local.
 
@@ -66,7 +66,7 @@ Asigna la URL accesible del Worker a `EXPO_PUBLIC_API_URL` en `apps/mobile/.env.
 | `GET /documents/pending`                          | Lista lo que falta resolver en cualquier mes, con los campos que faltan en `missing`                               |
 | `GET /documents/:id` o `GET /documents/:id/image` | Devuelve los datos o el original                                                                                   |
 | `PATCH /documents/:id`                            | Corrige campos. Solo se valida lo que cambia. `allowDuplicate: true` acepta un posible duplicado                   |
-| `POST /documents/:id/retry`                       | Reintenta una lectura fallida                                                                                      |
+| `POST /documents/:id/retry`                       | Reintenta una lectura fallida, con un `qr` opcional en el JSON                                                     |
 | `GET /exports?month=YYYY-MM`                      | [Descarga un ZIP](apps/worker/src/export.ts) con el Excel y los originales                                         |
 | `GET /sends?month=YYYY-MM` o `POST /sends`        | Lista o registra los paquetes compartidos con el contador                                                          |
 | `GET /me` o `PATCH /me`                           | Consulta el plan y el correo del contador, o cambia el correo                                                      |
@@ -76,6 +76,8 @@ Cada usuario tiene 30 subidas o reintentos por minuto. `AI_READS_FREE` y `AI_REA
 
 ## Publicación
 
-Los cambios del Worker en `master` se despliegan en `api.konti.dev` con Cloudflare Workers Builds. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue. Configura los secretos del ejemplo en el Worker y registra `https://api.konti.dev/api/auth/callback/google` en Google.
+Los cambios del Worker en `master` se despliegan en `api.konti.dev` con Cloudflare Workers Builds. Las migraciones de D1 se ejecutan antes del código nuevo y deben ser compatibles con la versión activa. Si fallan, se detiene el despliegue. Después de cada fusión, comprueba en **Workers & Pages > konti-api > Deployments** que la versión nueva quedó activa. Configura los secretos del ejemplo en el Worker y registra `https://api.konti.dev/api/auth/callback/google` en Google.
+
+Cada PR pasa por lint, formato, tipos y pruebas en [CI](.github/workflows/ci.yml). Workers Logs guarda todas las peticiones y cada lectura con IA que falla queda como `Lectura fallida`. Crea los avisos en Cloudflare, en **Observability > Alerts**: uno por la tasa de errores del Worker y otro por ese mensaje.
 
 Para Android define `EXPO_PUBLIC_API_URL=https://api.konti.dev` en EAS. Desde `apps/mobile` ejecuta `eas build --platform android --profile production` y `eas workflow:run submit-android.yml` para la prueba cerrada en Google Play. Usa `eas workflow:run update-android.yml` para cambios compatibles solo de JavaScript sin subir la versión.

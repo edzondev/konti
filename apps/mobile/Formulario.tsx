@@ -136,6 +136,10 @@ export function Formulario({
     .filter((key) => draft[key].trim() !== base[key]);
   if (type !== row.documentType) changed.push("documentType");
 
+  // Al llenar a mano, elegir solo el tipo todavía no guarda nada útil.
+  const untouched =
+    row.status === "failed" ? changed.every((key) => key === "documentType") : !changed.length;
+
   function save() {
     // Solo se valida lo que cambia. El IGV depende también del total.
     const check = new Set<Field>(changed);
@@ -224,7 +228,7 @@ export function Formulario({
         </T>
       )}
       <View style={[styles.row, { marginTop: 14 }]}>
-        <Button disabled={!changed.length || correct.isPending} onPress={save}>
+        <Button disabled={untouched || correct.isPending} onPress={save}>
           Guardar
         </Button>
       </View>
@@ -285,6 +289,7 @@ function FieldRow({
             onBlur={() => setFocused(false)}
             style={{
               flex: 1,
+              minWidth: 0,
               minHeight: 54,
               padding: 0,
               textAlign: "right",
