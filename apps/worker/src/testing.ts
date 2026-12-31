@@ -14,7 +14,8 @@ const miniflare = new Miniflare(
   }),
 );
 afterAll(() => miniflare.dispose());
-export const db = drizzle(await miniflare.getD1Database("DB"));
+export const d1 = await miniflare.getD1Database("DB");
+export const db = drizzle(d1);
 await migrate(db, { migrationsFolder: "drizzle" });
 
 const files = new Map<string, { bytes: ArrayBuffer; qr?: string }>();

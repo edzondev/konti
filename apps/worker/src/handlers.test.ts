@@ -12,8 +12,11 @@ vi.mock("./db", async () => {
 });
 const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
 const as = (id: string) => session.mockResolvedValue({ user: { id } });
+const cookie = { Cookie: "better-auth.session_token=test" };
+const dispatch = (path: string, init?: RequestInit) =>
+  worker.fetch(new Request("https://konti.test" + path, init), env);
 const request = async (path: string, method = "GET", body?: BodyInit) =>
-  worker.fetch(new Request("https://konti.test" + path, { method, body }), env);
+  dispatch(path, { method, body, headers: cookie });
 const patch = (id: string, body: object) =>
   request("/documents/" + id, "PATCH", JSON.stringify(body));
 const find = async (id: string) =>
@@ -31,9 +34,41 @@ beforeEach(async () => {
 });
 
 it("rechaza el acceso anónimo", async () => {
+  expect((await dispatch("/documents?month=2026-01")).status).toBe(401);
+  expect(session).not.toHaveBeenCalled();
+  expect(await (await dispatch("/documents?month=2026-01")).json()).toEqual({
+    error: "Vuelve a ingresar",
+  });
+});
+it("rechaza una cookie de sesión inválida", async () => {
   session.mockResolvedValue(null);
   expect((await request("/documents?month=2026-01")).status).toBe(401);
+  expect(session).toHaveBeenCalled();
 });
+it("acepta la cookie segura y Authorization como credenciales", async () => {
+  expect(
+    (
+      await dispatch("/documents?month=2026-01", {
+        headers: { Cookie: "__Secure-better-auth.session_token=test" },
+      })
+    ).status,
+  ).toBe(200);
+  expect(session).toHaveBeenCalled();
+  session.mockClear();
+  expect(
+    (await dispatch("/documents?month=2026-01", { headers: { Authorization: "Bearer test" } }))
+      .status,
+  ).toBe(200);
+  expect(session).toHaveBeenCalled();
+});
+it.each(["/", "/wp-login.php", "/favicon.ico", "/api/auth"])(
+  "responde 404 a %s sin autenticar",
+  async (path) => {
+    const res = await dispatch(path);
+    expect(res.status).toBe(404);
+    expect(session).not.toHaveBeenCalled();
+  },
+);
 it.each(["", "?month=2026-13", "?month=enero"])("rechaza el mes %s", async (query) => {
   expect((await request("/documents" + query)).status).toBe(400);
   expect((await request("/exports" + query)).status).toBe(400);

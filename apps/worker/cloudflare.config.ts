@@ -3,11 +3,11 @@ import { bindings, defineConfig, triggers } from "cf/config";
 export default defineConfig({
   worker: {
     name: "konti-api",
-    compatibilityDate: "2026-09-01",
+    compatibilityDate: "2026-12-31",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "src/index.ts",
     domains: ["api.konti.dev"],
-    observability: { enabled: true },
+    observability: { enabled: true, logs: { headSamplingRate: 0.1 } },
     triggers: [
       triggers.queue({
         // Cada foto se lee por separado, hasta 10 a la vez entre todos los usuarios.

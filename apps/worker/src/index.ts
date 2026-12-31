@@ -26,14 +26,18 @@ function view(r: Row) {
   };
 }
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth(c.env, connect(c.env)).handler(c.req.raw));
-app.use("*", async (c, next) => {
+const requireSession: MiddlewareHandler<App> = async (c, next) => {
   const db = connect(c.env);
   const session = await auth(c.env, db).api.getSession({ headers: c.req.raw.headers });
   if (!session) return c.json({ error: "Vuelve a ingresar" }, 401);
   c.set("db", db);
   c.set("uid", session.user.id);
   await next();
-});
+};
+app.use("/documents", requireSession);
+app.use("/documents/*", requireSession);
+app.use("/exports", requireSession);
+app.use("/me", requireSession);
 /** Comprobantes del mes: por emisión o, si falta la fecha, por captura en Lima. */
 async function monthRows(c: Context<App>, month: string) {
   return c.var.db
@@ -211,4 +215,40 @@ app.delete("/me", async (c) => {
   await db.delete(user).where(eq(user.id, uid));
   return c.body(null, 204);
 });
-export default { fetch: app.fetch, queue };
+const SESSION_COOKIES = new Set(["better-auth.session_token", "better-auth-session_token"]);
+function hasCredentials(headers: Headers) {
+  if (headers.get("authorization")?.trim()) return true;
+  const cookie = headers.get("cookie");
+  if (!cookie) return false;
+  for (const part of cookie.split(";")) {
+    let name = part.trim();
+    const cut = name.indexOf("=");
+    if (cut !== -1) name = name.slice(0, cut);
+    if (name.startsWith("__Secure-")) name = name.slice(9);
+    else if (name.startsWith("__Host-")) name = name.slice(7);
+    if (SESSION_COOKIES.has(name)) return true;
+  }
+  return false;
+}
+function routeKind(path: string) {
+  if (path === "/") return "root";
+  if (path.startsWith("/api/auth/")) return "auth";
+  if (
+    path === "/documents" ||
+    path.startsWith("/documents/") ||
+    path === "/exports" ||
+    path === "/me"
+  )
+    return "protected";
+  return "unknown";
+}
+export default {
+  fetch(request: Request, env: Env, ctx?: ExecutionContext) {
+    const kind = routeKind(new URL(request.url).pathname);
+    if (kind === "root" || kind === "unknown") return new Response(null, { status: 404 });
+    if (kind === "protected" && !hasCredentials(request.headers))
+      return Response.json({ error: "Vuelve a ingresar" }, { status: 401 });
+    return app.fetch(request, env, ctx as ExecutionContext);
+  },
+  queue,
+};

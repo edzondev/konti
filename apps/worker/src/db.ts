@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/d1";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { betterAuth } from "better-auth";
+import { betterAuth } from "better-auth/minimal";
 import { expo } from "@better-auth/expo";
 import type { InferEnv, UnwrapConfig } from "cf/config";
 import type config from "../cloudflare.config";
@@ -8,7 +8,10 @@ import * as schema from "./schema";
 export type Env = InferEnv<UnwrapConfig<typeof config>["worker"]>;
 export const connect = (env: Env) => drizzle(env.DB);
 export type Db = ReturnType<typeof connect>;
-export function auth(env: Env, db: Db) {
+type Auth = ReturnType<typeof createAuth>;
+// El isolate reutiliza la instancia: la config sale de env, que no cambia entre peticiones.
+let cached: Auth | undefined;
+function createAuth(env: Env, db: Db) {
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
@@ -26,4 +29,7 @@ export function auth(env: Env, db: Db) {
       },
     },
   });
+}
+export function auth(env: Env, db: Db) {
+  return (cached ??= createAuth(env, db));
 }
