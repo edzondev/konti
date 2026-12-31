@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import type { Pose } from "./poses";
 import { Mascot } from "./Mascot";
+import { Motion } from "./Motion";
 import { T, Title } from "./Text";
 
 /** The pose, title and sentence at the top of a sheet. */
@@ -22,7 +23,9 @@ export function Heading({
 }) {
   return (
     <View className="items-center gap-1.5 px-2 pt-2.5">
-      <Mascot pose={pose} size={size} />
+      <Motion key={pose} name="appear">
+        <Mascot pose={pose} size={size} />
+      </Motion>
       <Title accessibilityLiveRegion="polite" className="mt-2.5 text-center">
         {title}
       </Title>

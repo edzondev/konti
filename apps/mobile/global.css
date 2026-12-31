@@ -74,6 +74,9 @@
 @utility camera-shadow {
   box-shadow: 0 10px 24px rgba(47, 91, 224, 0.32);
 }
+@utility scan-glow {
+  box-shadow: 0 0 18px 5px rgba(120, 160, 255, 0.85);
+}
 /* The content fades out as it goes under the bar. */
 @utility bar-fade {
   background-image: linear-gradient(#eef1f800, #eef1f8 62%);

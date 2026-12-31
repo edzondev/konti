@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Button } from "../../components/Button";
 import { Mascot } from "../../components/Mascot";
+import { Motion } from "../../components/Motion";
 import { T, Title } from "../../components/Text";
 import { signIn } from "../../core/account";
 import { openPrivacy, openTerms } from "../../legal";
@@ -26,7 +27,9 @@ export default function SignIn() {
           className="absolute bottom-0 rounded-full bg-sky-strong"
           style={{ width: size * 0.9, height: size * 0.9 }}
         />
-        <Mascot plain pose="welcome" size={size} />
+        <Motion name="rise">
+          <Mascot plain pose="welcome" size={size} />
+        </Motion>
       </View>
       <View className="gap-3 px-6.5 pt-8 pb-6.5">
         <Title size="hero">Toma una foto a tu boleta. Konti saca la cuenta.</Title>

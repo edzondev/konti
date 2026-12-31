@@ -1,6 +1,7 @@
 import { router, Tabs, usePathname, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Icon, type IconName } from "../../components/Icon";
+import { Press } from "../../components/Press";
 import { T } from "../../components/Text";
 
 function Tab({ href, icon, label }: { href: Href; icon: IconName; label: string }) {
@@ -33,14 +34,13 @@ function Bar() {
         <Tab href="/" icon="today" label="Hoy" />
         <Tab href="/month" icon="receipt" label="Mes" />
       </View>
-      <Pressable
-        accessibilityRole="button"
+      <Press
         accessibilityLabel="Tomar foto a un comprobante"
         onPress={() => router.push("/camera")}
-        className="size-17 items-center justify-center rounded-card bg-blue camera-shadow active:scale-[0.97]"
+        className="size-17 items-center justify-center rounded-card bg-blue camera-shadow"
       >
         <Icon name="camera" tint="light" size={31} />
-      </Pressable>
+      </Press>
     </View>
   );
 }

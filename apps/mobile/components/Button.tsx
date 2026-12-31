@@ -1,5 +1,6 @@
 import { Pressable } from "react-native";
 import { Icon, type IconName } from "./Icon";
+import { Press } from "./Press";
 import { T } from "./Text";
 
 const tones = {
@@ -29,18 +30,17 @@ export function Button({
   const { box, content } = tones[disabled ? "disabled" : tone];
   const size = small ? "min-h-12 px-5" : "min-h-[58px] px-4";
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Press
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`flex-row items-center justify-center gap-2.5 rounded-full active:scale-[0.97] ${size} ${box} ${className}`}
+      className={`flex-row items-center justify-center gap-2.5 rounded-full ${size} ${box} ${className}`}
     >
       {icon && <Icon name={icon} tint={content} size={22} />}
       <T weight="strong" tint={content} className="shrink text-center">
         {children}
       </T>
-    </Pressable>
+    </Press>
   );
 }
 /** Text-only secondary action. `quiet` is for one that should not stand out, such as deleting. */
@@ -78,13 +78,12 @@ export function RoundButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Press
       accessibilityLabel={label}
       onPress={onPress}
-      className="size-12 items-center justify-center rounded-full bg-card active:opacity-60"
+      className="size-12 items-center justify-center rounded-full bg-card"
     >
       <Icon name={icon} />
-    </Pressable>
+    </Press>
   );
 }

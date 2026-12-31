@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { api, shareMonth, type Reading } from "../api";
 import { useUser } from "./account";
+import { vibrateOnResult } from "./haptics";
 import { discard, flush, keep, pending, send, type Pending, type Photo } from "./outbox";
 
 const path = (id: string) => "/documents/" + id;
@@ -45,7 +46,11 @@ export function useRetry() {
   return useMutation({
     mutationFn: ({ id, qr }: { id: string; qr?: string }) =>
       api<Reading>(path(id) + "/retry", "POST", { qr }),
-    onSuccess: (row) => remember(cache, row),
+    onSuccess(row) {
+      vibrateOnResult(row.ready);
+      return remember(cache, row);
+    },
+    onError: () => vibrateOnResult(false),
   });
 }
 type Changes = Partial<DocumentRow> & { allowDuplicate?: boolean };
@@ -75,7 +80,11 @@ export function useCapture() {
   return useMutation({
     mutationFn: async (photo: Photo) =>
       send(await keep({ ...photo, qr: photo.qr ?? (await findQr(photo.uri)) }, user!.id)),
-    onSuccess: (sent) => ("row" in sent ? remember(cache, sent.row) : refresh(cache)),
+    onSuccess(sent) {
+      vibrateOnResult(sent.kind === "saved" && sent.row.ready);
+      return "row" in sent ? remember(cache, sent.row) : refresh(cache);
+    },
+    onError: () => vibrateOnResult(false),
   });
 }
 /** This user's photos that are still on the phone. */

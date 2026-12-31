@@ -3,15 +3,18 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Gallery from "expo-image-picker";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Image, Linking, Pressable, View } from "react-native";
+import { Image, Linking, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { withUniwind } from "uniwind";
 import { Notice } from "../components/Notice";
 import { RoundButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Mascot } from "../components/Mascot";
+import { Motion } from "../components/Motion";
+import { Press } from "../components/Press";
 import { T } from "../components/Text";
 import { useCapture, useRetry } from "../core/documents";
+import { vibrateOnShot } from "../core/haptics";
 import { openReceipt } from "../core/open-receipt";
 import type { Photo, Sent } from "../core/outbox";
 import type { Reading as Saved } from "../api";
@@ -64,6 +67,12 @@ function NoPermission({ ask }: { ask: () => void }) {
     </View>
   );
 }
+/** A light that sweeps the photo while it is being read. */
+const ScanLight = () => (
+  <Motion name="scan" className="absolute inset-x-8.5 top-[12%] h-[58%]">
+    <View className="h-[3px] rounded-full bg-card scan-glow" />
+  </Motion>
+);
 /** Corners that show where the QR code goes. */
 function QrFrame() {
   return (
@@ -115,6 +124,7 @@ export default function CameraScreen() {
   }
   async function shoot() {
     const seen = lastQr.current;
+    vibrateOnShot();
     const photo = await camera.current?.takePictureAsync({ quality: 0.72 });
     if (!photo) return;
     const code = seen && Date.now() - seen.time < 3000 ? seen.value : undefined;
@@ -161,6 +171,7 @@ export default function CameraScreen() {
         />
       )}
       {preview && <Image source={{ uri: preview }} className="absolute inset-0" />}
+      {reading && <ScanLight />}
       {qr && !reading && <QrFrame />}
       <View className="absolute top-safe-offset-[14px] left-5">
         <RoundButton icon="back" label="Cerrar la cámara" onPress={() => router.back()} />
@@ -174,22 +185,20 @@ export default function CameraScreen() {
               {qr ? "Acerca la cámara al código QR" : "Que se vea todo el comprobante"}
             </T>
             <View className="mt-3.5 flex-row items-center justify-between">
-              <Pressable
-                accessibilityRole="button"
+              <Press
                 accessibilityLabel="Elegir una foto guardada"
                 onPress={() => void choose()}
-                className="size-[54px] items-center justify-center rounded-[20px] bg-white/16 active:opacity-60"
+                className="size-[54px] items-center justify-center rounded-[20px] bg-white/16"
               >
                 <Icon name="gallery" tint="light" size={25} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
+              </Press>
+              <Press
                 accessibilityLabel="Tomar foto"
                 onPress={() => void shoot()}
-                className="size-[78px] rounded-full border-4 border-card p-2 active:scale-[0.94]"
+                className="size-[78px] rounded-full border-4 border-card p-2"
               >
                 <View className="flex-1 rounded-full bg-card" />
-              </Pressable>
+              </Press>
               <View className="w-[54px]" />
             </View>
           </>
