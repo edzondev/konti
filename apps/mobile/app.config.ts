@@ -8,13 +8,13 @@ const config: ExpoConfig = {
   scheme: "appkonti",
   icon: "./assets/images/icon.png",
   owner: "edzondev",
-  ios: { bundleIdentifier: "com.konti.app" },
+  ios: { bundleIdentifier: "com.konti.app", icon: "./assets/expo.icon" },
   android: {
     package: "com.konti.app",
     adaptiveIcon: {
-      backgroundColor: "#EEF1F8",
-      foregroundImage: "./assets/images/konti-adaptive-foreground.png",
-      monochromeImage: "./assets/images/konti-icon-mono.png",
+      backgroundColor: "#1F43B4",
+      foregroundImage: "./assets/images/android-icon-foreground.png",
+      monochromeImage: "./assets/images/android-icon-monochrome.png",
     },
   },
   experiments: { typedRoutes: true },
@@ -24,7 +24,7 @@ const config: ExpoConfig = {
     "expo-secure-store",
     [
       "expo-splash-screen",
-      { image: "./assets/images/splash-icon.png", backgroundColor: "#EEF1F8" },
+      { image: "./assets/images/splash-icon.png", imageWidth: 160, backgroundColor: "#EEF1F8" },
     ],
     [
       "expo-camera",
